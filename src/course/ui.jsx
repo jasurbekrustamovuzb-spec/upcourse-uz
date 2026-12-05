@@ -52,6 +52,7 @@ export function ProgramCard({ program, stats, done = 0, enrolled, categoryName, 
       <div className="cp-card-body">
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           {categoryName && <span className="cp-tag">{categoryName}</span>}
+          {program.legacy && <span className="cp-tag">Mavjud dars</span>}
           <span className="cp-tag">{level.label}</span>
           {program.status === 'pending' && <span className="cp-tag warn">Tekshirilmoqda</span>}
           {program.status === 'private' && <span className="cp-tag warn">Maxfiy</span>}

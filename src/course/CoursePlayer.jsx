@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { ArrowLeft, ArrowRight, Award, CheckCircle2, ListTree, Loader2, RotateCcw, X } from 'lucide-react';
 import { supabase } from '../supabaseClient.js';
-import { getQuestionScore, getQuestionCount } from '../App.jsx';
+import { getQuestionCount } from '../App.jsx';
 import { recordScore, sortItems, trackItem, formatMinutes } from './cp-data.js';
 import { CpRoot, ProgressBar } from './ui.jsx';
 import Syllabus from './Syllabus.jsx';
@@ -82,11 +82,9 @@ function QuizStage({ item, program, progress, onScored, onNext }) {
 
   async function submit() {
     setBusy(true); setError('');
-    const correct = questions.reduce((s, q) => s + getQuestionScore(q, answers[q.id]), 0);
-    const score = total ? Math.round((correct / total) * 100) : 0;
     try {
-      const res = await recordScore(item.id, score);
-      setResult({ score, passed: res.passed, passScore: res.pass_score });
+      const res = await recordScore(item.id, answers);
+      setResult({ score: res.score, passed: res.passed, passScore: res.pass_score });
       onScored();
     } catch (e) { setError(e?.message || 'Natija saqlanmadi'); } finally { setBusy(false); }
   }

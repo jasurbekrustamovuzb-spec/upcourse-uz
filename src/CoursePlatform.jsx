@@ -59,9 +59,9 @@ function ProgramScreen({ programId, session, profile, isAdmin, categories, start
 }
 
 /* Kurs platformasining kirish nuqtasi. mode: home | detail | player | builder */
-export default function CoursePlatform({ session, profile, categories, isAdmin, onModeChange, onRequireAccount }) {
+export default function CoursePlatform({ session, profile, categories, isAdmin, onModeChange, onRequireAccount, legacyCourses = [], onOpenLegacy, onOpenTasks, learningTaskComplete }) {
   const userId = session?.user?.id;
-  const catalog = useCatalog(userId);
+  const catalog = useCatalog(userId, legacyCourses);
   const { pushNav } = useContext(NavContext);
   const [view, setView] = useState({ mode: 'home', programId: null, startItemId: null });
   const [verifyCode, setVerifyCode] = useState(() => { try { return new URLSearchParams(window.location.search).get('sertifikat') || ''; } catch { return ''; } });
@@ -108,7 +108,8 @@ export default function CoursePlatform({ session, profile, categories, isAdmin, 
         <VerifyCertificate initialCode={verifyCode} onClose={() => { setVerifyCode(null); }} />
       )}
       <CourseHome session={session} catalog={catalog} categories={categories} isAdmin={isAdmin}
-        onOpen={open} onRequireAccount={onRequireAccount}
+        onOpen={open} onOpenLegacy={onOpenLegacy} onRequireAccount={onRequireAccount}
+        onOpenTasks={onOpenTasks} learningTaskComplete={learningTaskComplete}
         onCreate={() => { setView({ mode: 'builder', programId: null, startItemId: null }); pushNav(goHome); }} />
     </>
   );

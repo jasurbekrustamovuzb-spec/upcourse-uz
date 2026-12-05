@@ -2178,14 +2178,13 @@ export function PinnedAddButton({ icon: Icon, label, onClick }) {
   );
 }
 
-function CoursesView({ profile, courses, categories, updateCourse, deleteCourse, renameCategory, deleteCategory, onGoToCommunity, onOpenTasks, onOpenTest, onReadingChange, isAdmin, session, onRequireAccount, initialOpenId, initialCategoryId, ensureCourseContent, isLoading, learningTaskComplete, pausedTests, onResumePausedTest, onPausedTestVisibilityChange, onShareToFollowers }) {
+function CoursesView({ profile, courses, categories, updateCourse, deleteCourse, renameCategory, deleteCategory, onGoToCommunity, onOpenTasks, onOpenTest, onReadingChange, isAdmin, session, onRequireAccount, initialOpenId, initialCategoryId, ensureCourseContent, learningTaskComplete, pausedTests, onResumePausedTest, onPausedTestVisibilityChange, onShareToFollowers }) {
   const { theme } = useContext(ThemeContext);
   const [categoryId, setCategoryId] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [editId, setEditId] = useState(null);
   const [loadingCourseId, setLoadingCourseId] = useState(null);
   const [courseLoadErrorId, setCourseLoadErrorId] = useState(null);
-  const [query, setQuery] = useState('');
   const [cpMode, setCpMode] = useState('home');
   const { pushNav, back } = useContext(NavContext);
   const goCategory = (id) => { setCategoryId(id); pushNav(() => setCategoryId(null)); };
@@ -2227,7 +2226,6 @@ function CoursesView({ profile, courses, categories, updateCourse, deleteCourse,
   const editing = approved.find((c) => c.id === editId);
   const activeCategory = categories.find((c) => c.id === categoryId);
   const inCategory = approved.filter((c) => c.categoryId === categoryId);
-  const q = query.trim().toLowerCase();
 
   /* Ulashilgan havola orqali kirilgan bo'lsa (?course=ID), shu kursni
      avtomatik ochamiz — faqat ilk yuklanganda, bitta marta. Statusidan
@@ -2247,11 +2245,6 @@ function CoursesView({ profile, courses, categories, updateCourse, deleteCourse,
   useEffect(() => {
     writePosition({ kurslar: { openId, categoryId } });
   }, [openId, categoryId]);
-
-  const matchedCategories = q ? approvedCategories.filter((cat) => cat.name.toLowerCase().includes(q) && approved.some((c) => c.categoryId === cat.id)) : [];
-  const matchedCourses = q ? approved.filter((c) => c.title.toLowerCase().includes(q) || (c.summary || '').toLowerCase().includes(q)) : [];
-  const isSearching = q.length > 0;
-  const noSearchResults = isSearching && matchedCategories.length === 0 && matchedCourses.length === 0;
 
   useEffect(() => {
     if (onReadingChange) onReadingChange(!!active || cpMode === 'player');
@@ -2351,112 +2344,13 @@ function CoursesView({ profile, courses, categories, updateCourse, deleteCourse,
     return (
       <div>
         <Suspense fallback={<SectionLoading label="Kurslar yuklanmoqda…" compact />}>
-          <CoursePlatform session={session} profile={profile} categories={approvedCategories} isAdmin={isAdmin} onModeChange={setCpMode} onRequireAccount={onRequireAccount} />
+          <CoursePlatform session={session} profile={profile} categories={approvedCategories} isAdmin={isAdmin} onModeChange={setCpMode} onRequireAccount={onRequireAccount} legacyCourses={courses} onOpenLegacy={goCourse} onOpenTasks={onOpenTasks} learningTaskComplete={learningTaskComplete} />
         </Suspense>
         {cpMode === 'home' && (
-        <div className="mt-12">
-        <PinnedAddButton icon={BookOpen} label="Mavzu qoʻshish" onClick={() => onGoToCommunity('kurslar')} />
-        {!!pausedTests?.length && <Suspense fallback={null}><PausedTestsPanel attempts={pausedTests} onResume={onResumePausedTest} onVisibilityChange={onPausedTestVisibilityChange} /></Suspense>}
-        <div className="flex items-stretch gap-2 mb-5">
-          <SearchBox className="flex-1 !mb-0" value={query} onChange={setQuery} placeholder="Mavzu yoki soha nomi boʻyicha qidirish..." />
-          <button
-            type="button"
-            onClick={onOpenTasks}
-            aria-label={`Topshiriqlar va sovg‘a. ${learningTaskComplete ? '1/1 bajarildi' : '0/1 bajarildi'}`}
-            title="Topshiriqlar va sovg‘a"
-            className="relative flex h-[50px] w-[54px] flex-shrink-0 items-center justify-center rounded-2xl focus-visible:outline focus-visible:outline-2"
-            style={{ background: 'linear-gradient(145deg,#FFF3D5,#FFE5EE)', color: '#BE7850', border: '1px solid #F0D8CA', outlineColor: '#E6B7A5', boxShadow: '0 5px 13px rgba(174,121,101,.12)' }}
-          >
-            <ListChecks size={23} strokeWidth={2.2} />
-            <span className="absolute -right-1 -top-1 flex h-[19px] min-w-[19px] items-center justify-center rounded-full px-1 text-[8px] font-bold" style={{ ...fontMono, background: C.cover, color: C.goldSoft, border: `1px solid ${C.surface}` }}>{learningTaskComplete ? '1/1' : '0/1'}</span>
-            <Gift size={12} strokeWidth={2.4} className="absolute bottom-[5px] right-[5px] rounded-sm" style={{ color: C.cover, background: C.goldSoft }} />
-          </button>
-        </div>
-        {isLoading ? (
-          <div aria-busy="true" aria-label="Mavzular yuklanmoqda" className="grid sm:grid-cols-2 gap-3 sm:gap-4">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="p-3 sm:p-4 rounded-sm" style={{ background: C.surface, border: `1px solid ${C.rule}` }}>
-                <div className="h-4 rounded-sm" style={{ background: C.rule, width: `${58 + (i % 3) * 12}%`, opacity: 0.6 }} />
-                <div className="h-3 rounded-sm mt-2.5" style={{ background: C.rule, width: '42%', opacity: 0.45 }} />
-                <div className="h-3 rounded-sm mt-1.5" style={{ background: C.rule, width: '60%', opacity: 0.35 }} />
-              </div>
-            ))}
+          <div className="mt-8">
+            <PinnedAddButton icon={BookOpen} label="Mavzu qoʻshish" onClick={() => onGoToCommunity('kurslar')} />
+            {!!pausedTests?.length && <Suspense fallback={null}><PausedTestsPanel attempts={pausedTests} onResume={onResumePausedTest} onVisibilityChange={onPausedTestVisibilityChange} /></Suspense>}
           </div>
-        ) : isSearching ? (
-          noSearchResults ? (
-            <EmptyState text="Hech narsa topilmadi." cta="Boshqa soʻz bilan qidirib koʻring." />
-          ) : (
-            <div className="space-y-6">
-              {matchedCategories.length > 0 && (
-                <div>
-                  <div className="text-xs uppercase tracking-wide mb-2" style={{ ...fontMono, color: C.inkSoft }}>Sohalar</div>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    {matchedCategories.map((cat) => {
-                      const count = approved.filter((c) => c.categoryId === cat.id).length;
-                      return (
-                        <div
-                          key={cat.id}
-                          className="min-w-0 flex items-start justify-between gap-2 p-4 rounded-sm cursor-pointer transition-transform hover:-translate-y-0.5"
-                          style={{ background: C.surface, border: `1px solid ${C.rule}` }}
-                          onClick={() => goCategory(cat.id)}
-                        >
-                          <div className="min-w-0">
-                            <div className="font-medium text-base truncate" style={{ ...fontBody, color: C.ink }}>{cat.name}</div>
-                            <div className="text-xs mt-1" style={{ ...fontMono, color: C.gold }}>{count} ta mavzu</div>
-                            <AuthorLine authorId={cat.authorId} authorName={cat.author} className="text-xs mt-1" />
-                          </div>
-                          <ChevronRight size={16} style={{ color: C.gold, flexShrink: 0 }} />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              {matchedCourses.length > 0 && (
-                <div>
-                  <div className="text-xs uppercase tracking-wide mb-2" style={{ ...fontMono, color: C.inkSoft }}>Mavzular</div>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    {matchedCourses.map((c) => (
-                      <div
-                        key={c.id}
-                        className="min-w-0 group flex items-start justify-between gap-2 p-4 rounded-sm cursor-pointer transition-transform hover:-translate-y-0.5"
-                        style={{ background: C.surface, border: `1px solid ${C.rule}` }}
-                        onClick={() => goCourse(c.id)}
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs uppercase tracking-wide mb-0.5 truncate" style={{ ...fontMono, color: C.gold }}>
-                            {categories.find((cat) => cat.id === c.categoryId)?.name || ''}
-                          </div>
-                          <div className="font-medium text-base truncate" style={{ ...fontBody, color: C.ink }}>{c.title}</div>
-                          {c.summary && <div className="text-[15px] mt-1 line-clamp-2" style={{ ...fontBody, color: C.inkSoft }}>{c.summary}</div>}
-                        </div>
-                        <ChevronRight size={16} style={{ color: C.gold, flexShrink: 0 }} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )
-        ) : (
-          <>
-          <BrowseHeading icon={BookOpen} kind="course" eyebrow={`${approvedCategories.filter((cat) => approved.some((c) => c.categoryId === cat.id)).length} ta soha`} title="Mavzular kutubxonasi" />
-          <CategoryGrid
-            categories={approvedCategories.filter((cat) => approved.some((c) => c.categoryId === cat.id))}
-            itemsByCategory={approved.reduce((acc, c) => { acc[c.categoryId] = (acc[c.categoryId] || 0) + 1; return acc; }, {})}
-            itemLabel="mavzu"
-            onSelect={goCategory}
-            renameCategory={renameCategory}
-            deleteCategory={deleteCategory}
-            isAdmin={isAdmin}
-            userId={session?.user?.id}
-            featuredCategoryId={null}
-            shareParam="courseCategory"
-            onShareCategory={onShareToFollowers ? (cat) => onShareToFollowers('course_category', cat) : undefined}
-          />
-          </>
-        )}
-        </div>
         )}
       </div>
     );
@@ -4892,7 +4786,7 @@ export default function App() {
               {viewingUsername && (
                 <Suspense fallback={<SectionLoading label="Profil yuklanmoqda…" compact />}><DeferredPublicProfileView username={viewingUsername} courses={courses} tests={tests} onBack={nav.back} onOpenItem={openFromProfile} onOpenProfile={openSearchProfile} onOpenChat={openCommunityDirect} session={session} /></Suspense>
               )}
-              {!viewingUsername && tab === 'kurslar' && <CoursesView profile={profile} pausedTests={pausedTests} onResumePausedTest={resumePausedTest} onPausedTestVisibilityChange={setPausedTestHomeVisibility} onOpenTasks={() => setLearningTasksOpen(true)} learningTaskComplete={learningTaskComplete} isLoading={loading && !skipMainLoadingGate} courses={courses} categories={categories} updateCourse={updateCourse} deleteCourse={deleteCourse} renameCategory={renameCategory} deleteCategory={deleteCategory} onGoToCommunity={goToCommunity} onReadingChange={handleReadingChange} isAdmin={isAdmin} session={session} onShareToFollowers={shareResourceToChat} onRequireAccount={() => setTab('profil')} initialOpenId={openRequest?.type === 'course' ? openRequest.id : (initialDeepLink?.type === 'course' ? initialDeepLink.value : (initialPosition.kurslar?.openId || null))} initialCategoryId={openRequest?.type === 'courseCategory' ? openRequest.id : initialDeepLink?.type === 'courseCategory' ? initialDeepLink.value : initialDeepLink ? null : (initialPosition.kurslar?.categoryId || null)} ensureCourseContent={ensureCourseContent} onOpenTest={(id) => openSearchItem('test', id)} />}
+              {!viewingUsername && tab === 'kurslar' && <CoursesView profile={profile} pausedTests={pausedTests} onResumePausedTest={resumePausedTest} onPausedTestVisibilityChange={setPausedTestHomeVisibility} onOpenTasks={() => setLearningTasksOpen(true)} learningTaskComplete={learningTaskComplete} courses={courses} categories={categories} updateCourse={updateCourse} deleteCourse={deleteCourse} renameCategory={renameCategory} deleteCategory={deleteCategory} onGoToCommunity={goToCommunity} onReadingChange={handleReadingChange} isAdmin={isAdmin} session={session} onShareToFollowers={shareResourceToChat} onRequireAccount={() => setTab('profil')} initialOpenId={openRequest?.type === 'course' ? openRequest.id : (initialDeepLink?.type === 'course' ? initialDeepLink.value : (initialPosition.kurslar?.openId || null))} initialCategoryId={openRequest?.type === 'courseCategory' ? openRequest.id : initialDeepLink?.type === 'courseCategory' ? initialDeepLink.value : initialDeepLink ? null : (initialPosition.kurslar?.categoryId || null)} ensureCourseContent={ensureCourseContent} onOpenTest={(id) => openSearchItem('test', id)} />}
               {!viewingUsername && tab === 'testlar' && (initialDeepLink?.type === 'test' && sharedTestEntryActive && !session?.user?.id ? (
                 authLoading ? <SectionLoading label="Akkaunt tekshirilmoqda…" compact /> : <TestAccountPrompt
                   busy={testAuthBusy}
