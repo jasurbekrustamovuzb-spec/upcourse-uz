@@ -436,73 +436,61 @@ export function ProfileView({ session, profile, authLoading, pausedTests, onResu
 
   return (
     <div>
-      <div className="-mx-5 sm:mx-0 overflow-hidden mb-6 border-y sm:border sm:rounded-3xl" style={{ background: C.surface, borderColor: C.rule }}>
-        <div className="h-36 sm:h-48" style={{ background: bannerGradient(profile.bannerKey) }} />
-        <div className="px-5 sm:px-8 pb-6 -mt-14 relative">
-          <div className="flex items-end justify-between gap-3">
-            <div
-              className="w-24 h-24 rounded-full flex items-center justify-center flex-shrink-0"
-              style={{ background: C.surface, border: `3px solid ${C.surface}`, boxShadow: '0 2px 8px rgba(0,0,0,0.18)' }}
-            >
-              <div className="w-full h-full rounded-full flex items-center justify-center" style={{ background: bannerGradient(profile.bannerKey) }}>
-                <span className="text-xl" style={{ ...fontDisplay, color: C.white, fontWeight: 700 }}>
-                  {(profile.firstName[0] || '').toUpperCase()}{(profile.lastName[0] || '').toUpperCase()}
-                </span>
+      <div className="-mx-4 sm:mx-0 overflow-hidden mb-6 rounded-2xl sm:rounded-3xl border" style={{ background: C.surface, borderColor: C.rule, boxShadow: '0 10px 28px rgba(25,38,29,.06)' }}>
+        <div className="h-28 sm:h-36 relative" style={{ background: bannerGradient(profile.bannerKey) }}>
+          <span className="absolute right-4 top-4 rounded-full px-3 py-1.5 text-[10px] font-semibold tracking-[.14em]" style={{ ...fontMono, color: C.white, background: 'rgba(20,30,22,.22)', border: '1px solid rgba(255,255,255,.24)' }}>UPCOURSE · PROFIL</span>
+        </div>
+        <div className="px-4 sm:px-7 pb-5 -mt-12 relative">
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+            <div className="flex min-w-0 items-end gap-3 sm:gap-4">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: C.surface, border: `3px solid ${C.surface}`, boxShadow: '0 3px 12px rgba(0,0,0,.18)' }}>
+                <div className="w-full h-full rounded-full flex items-center justify-center" style={{ background: bannerGradient(profile.bannerKey) }}>
+                  <span className="text-xl sm:text-2xl" style={{ ...fontDisplay, color: C.white, fontWeight: 700 }}>
+                    {(profile.firstName?.[0] || '').toUpperCase()}{(profile.lastName?.[0] || '').toUpperCase()}
+                  </span>
+                </div>
+              </div>
+              <div className="min-w-0 pb-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xl sm:text-2xl leading-tight" style={{ ...fontDisplay, color: C.ink, fontWeight: 700 }}>{`${profile.firstName || ''} ${profile.lastName || ''}`.trim()}</span>
+                  {myBadge && <CollectibleThumb collectibleId={myBadge} size={22} />}
+                  {isAdmin && <span className="text-[10px] inline-flex items-center gap-1 px-2 py-1 rounded-full" style={{ ...fontMono, color: C.cover, background: C.goldSoft }}><ShieldCheck size={11} /> Admin</span>}
+                </div>
+                {profile.username && (
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <div className="text-[13px]" style={{ ...fontMono, color: C.gold }}>@{profile.username}</div>
+                    <ShareButton url={buildShareUrl({ u: profile.username })} title={`${profile.firstName || ''} ${profile.lastName || ''}`.trim()} small />
+                  </div>
+                )}
+                {profile.bio && <LinkedUsernameText text={profile.bio} className="text-[13px] mt-1 max-w-xl line-clamp-2" style={{ ...fontBody, color: C.inkSoft }} />}
               </div>
             </div>
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-2 mb-1 ml-auto">
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={onOpenAdmin}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium"
-                  style={{ ...fontBody, color: C.cover, background: C.goldSoft, border: `1px solid ${C.coverLine}` }}
-                >
+                <button type="button" onClick={onOpenAdmin} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium" style={{ ...fontBody, color: C.cover, background: C.goldSoft, border: `1px solid ${C.coverLine}` }}>
                   <ShieldCheck size={14} /> Admin panel
                 </button>
               )}
-              <button
-                onClick={() => setSettingsOpen(true)}
-                aria-label="Sozlamalar"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full flex-shrink-0"
-                style={{ color: C.inkSoft, border: `1px solid ${C.rule}`, background: C.surface }}
-              >
+              <button onClick={() => setSettingsOpen(true)} aria-label="Sozlamalar" className="inline-flex items-center justify-center w-9 h-9 rounded-full flex-shrink-0" style={{ color: C.inkSoft, border: `1px solid ${C.rule}`, background: C.surface }}>
                 <Settings size={16} />
               </button>
             </div>
           </div>
 
           {settingsOpen && (
-            <ProfileSettingsPanel
-              profile={profile}
-              currentUserId={session.user.id}
-              onSave={onSaveProfile}
-              onSignOut={onSignOut}
-              onSwitchAccount={switchGoogleAccount}
-              onClose={() => setSettingsOpen(false)}
-            />
+            <div className="mt-3">
+              <ProfileSettingsPanel
+                profile={profile}
+                currentUserId={session.user.id}
+                onSave={onSaveProfile}
+                onSignOut={onSignOut}
+                onSwitchAccount={switchGoogleAccount}
+                onClose={() => setSettingsOpen(false)}
+              />
+            </div>
           )}
 
-          <div className="mt-3">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-medium text-lg" style={{ ...fontDisplay, color: C.ink, fontWeight: 700 }}>{`${profile.firstName} ${profile.lastName}`.trim()}</span>
-              {myBadge && <CollectibleThumb collectibleId={myBadge} size={20} />}
-              {isAdmin && (
-                <span className="text-xs inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ ...fontMono, color: C.cover, background: C.goldSoft }}><ShieldCheck size={11} /> Admin</span>
-              )}
-            </div>
-            {profile.username && (
-              <div className="flex items-center gap-2">
-                <div className="text-[13px]" style={{ ...fontMono, color: C.gold }}>@{profile.username}</div>
-                <ShareButton url={buildShareUrl({ u: profile.username })} title={`${profile.firstName} ${profile.lastName}`.trim()} small />
-              </div>
-            )}
-            {profile.bio && (
-              <LinkedUsernameText text={profile.bio} className="text-[14px] mt-2 max-w-md" style={{ ...fontBody, color: C.inkSoft }} />
-            )}
-          </div>
-
-          <div className="flex gap-6 mt-4 pt-4" style={{ borderTop: `1px solid ${C.rule}` }}>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-5 pt-4" style={{ borderTop: `1px solid ${C.rule}` }}>
             <div>
               <div className="text-base font-medium" style={{ ...fontMono, color: C.ink }}>{myCourses.length}</div>
               <div className="text-xs" style={{ ...fontBody, color: C.inkSoft }}>Mavzular</div>

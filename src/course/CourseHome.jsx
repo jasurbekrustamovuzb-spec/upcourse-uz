@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Award, BookOpen, ClipboardCheck, GraduationCap, Loader2, PlayCircle, Plus, Search, X } from 'lucide-react';
-import { LEVELS, percent } from './cp-data.js';
+import { Award, BookOpen, BookOpenCheck, ClipboardCheck, GraduationCap, Gift, ListChecks, Loader2, PlayCircle, Plus, Search, X } from 'lucide-react';
+import { LANGUAGES, LEVELS, percent } from './cp-data.js';
 import { CpRoot, ProgramCard, ProgressBar } from './ui.jsx';
 
 const STATUS_TABS = [
@@ -9,11 +9,12 @@ const STATUS_TABS = [
   ['done', 'Tugatilgan'],
 ];
 
-export default function CourseHome({ session, catalog, categories, isAdmin, onOpen, onCreate, onRequireAccount }) {
-  const { programs, stats, enrollments, done, loading, error, reload } = catalog;
+export default function CourseHome({ session, catalog, categories, isAdmin, onOpen, onOpenLegacy, onCreate, onRequireAccount, onOpenTasks, learningTaskComplete }) {
+  const { programs, stats, enrollments, done, loading, error, reload, schemaUnavailable } = catalog;
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [level, setLevel] = useState('');
+  const [language, setLanguage] = useState('');
   const [status, setStatus] = useState('all');
   const [onlyCert, setOnlyCert] = useState(false);
   const [onlyExam, setOnlyExam] = useState(false);
@@ -28,9 +29,10 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = programs.filter((p) => {
-      if (q && !`${p.title} ${p.subtitle} ${p.author}`.toLowerCase().includes(q)) return false;
+      if (q && !`${p.title || ''} ${p.subtitle || ''} ${p.author || ''}`.toLowerCase().includes(q)) return false;
       if (categoryId && p.category_id !== categoryId) return false;
       if (level && p.level !== level) return false;
+      if (language && p.language !== language) return false;
       if (onlyCert && !p.certificate_enabled) return false;
       if (onlyExam && !stats[p.id]?.has_exam) return false;
       const enrolled = !!enrollments[p.id];
@@ -45,7 +47,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
       short: (a, b) => (stats[a.id]?.minutes || 0) - (stats[b.id]?.minutes || 0),
     }[sort];
     return [...list].sort(by);
-  }, [programs, stats, enrollments, done, query, categoryId, level, status, onlyCert, onlyExam, sort]);
+  }, [programs, stats, enrollments, done, query, categoryId, level, language, status, onlyCert, onlyExam, sort]);
 
   const resume = useMemo(() => {
     const active = programs
@@ -55,16 +57,17 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [programs, enrollments, done, stats]);
 
-  const filtersActive = query || categoryId || level || onlyCert || onlyExam || status !== 'all';
-  const clear = () => { setQuery(''); setCategoryId(''); setLevel(''); setOnlyCert(false); setOnlyExam(false); setStatus('all'); };
+  const filtersActive = query || categoryId || level || language || onlyCert || onlyExam || status !== 'all';
+  const clear = () => { setQuery(''); setCategoryId(''); setLevel(''); setLanguage(''); setOnlyCert(false); setOnlyExam(false); setStatus('all'); };
 
   return (
     <CpRoot>
       <section className="cp-hero" aria-labelledby="cp-hero-title">
         <div className="cp-hero-grid">
           <div>
-            <h2 id="cp-hero-title" className="cp-display">Kursni tugating, sertifikatni oling</h2>
-            <p>Har bir kurs modullarga bo‘lingan: darslarni ko‘rasiz, testlarni ishlaysiz, yakuniy imtihondan o‘tasiz va tekshiriladigan sertifikat olasiz.</p>
+            <span className="cp-eyebrow"><BookOpenCheck size={15} /> O‘RGANISH UCHUN KURSLAR</span>
+            <h2 id="cp-hero-title" className="cp-display">Bilimni reja bilan o‘rganing</h2>
+            <p>Mavjud darslar va yangi kurslar bir joyda. O‘zingizga mos mavzuni toping, darslarni bosqichma-bosqich yakunlang.</p>
             {resume && (
               <button type="button" className="cp-resume" style={{ marginTop: 18 }} onClick={() => onOpen(resume.id)}>
                 <PlayCircle size={34} style={{ flex: 'none' }} />
@@ -84,6 +87,8 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
         </div>
       </section>
 
+      {schemaUnavailable && <p className="cp-note" role="status">Mavjud mavzular ochiq. Yangi modullar, progress va sertifikatlar uchun kurs bazasini yangilash kerak.</p>}
+
       <div className="cp-filters">
         <div className="cp-filter-grid">
           <label className="cp-search">
@@ -93,6 +98,10 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
           <select className="cp-select" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} aria-label="Soha">
             <option value="">Barcha sohalar</option>
             {usedCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <select className="cp-select" value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Til">
+            <option value="">Barcha tillar</option>
+            {Object.entries(LANGUAGES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
           <select className="cp-select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Saralash">
             <option value="new">Avval yangilari</option>
@@ -117,26 +126,27 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
           </div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <span className="cp-soft" style={{ fontSize: 14 }}>{visible.length} ta kurs</span>
+            {onOpenTasks && <button type="button" className="cp-btn sm" onClick={onOpenTasks} aria-label={`Topshiriqlar va sovg‘a. ${learningTaskComplete ? '1/1 bajarildi' : '0/1 bajarildi'}`}><ListChecks size={15} /> Topshiriqlar <Gift size={14} /></button>}
             {filtersActive && <button type="button" className="cp-btn sm" onClick={clear}><X size={14} /> Tozalash</button>}
-            <button type="button" className="cp-btn sm primary" onClick={() => (userId ? onCreate() : onRequireAccount?.())}><Plus size={15} /> Kurs yaratish</button>
+            <button type="button" className="cp-btn sm primary" disabled={schemaUnavailable} title={schemaUnavailable ? 'Kurs bazasini yangilagandan so‘ng ochiladi' : ''} onClick={() => (userId ? onCreate() : onRequireAccount?.())}><Plus size={15} /> Kurs yaratish</button>
           </div>
         </div>
       </div>
 
-      {error && <div className="cp-error" role="alert">{error} <button type="button" className="cp-btn sm" onClick={reload} style={{ marginLeft: 8 }}>Qayta urinish</button></div>}
+      {error && <div className="cp-note" role="status">{error} <button type="button" className="cp-btn sm" onClick={reload} style={{ marginLeft: 8 }}>Qayta urinish</button></div>}
       {loading && !programs.length ? (
         <div className="cp-empty" aria-busy="true"><Loader2 className="animate-spin" style={{ margin: '0 auto' }} /><p className="cp-soft">Kurslar yuklanmoqda…</p></div>
       ) : visible.length === 0 ? (
         <div className="cp-empty">
           <GraduationCap size={34} style={{ margin: '0 auto 8px' }} />
           <h3 className="cp-display" style={{ margin: '0 0 6px' }}>{programs.length ? 'Filtrga mos kurs topilmadi' : 'Hozircha kurs yo‘q'}</h3>
-          <p className="cp-soft" style={{ margin: '0 0 14px' }}>{programs.length ? 'Filtrlarni o‘zgartiring yoki tozalang.' : 'Birinchi kursni siz yarating: mavjud mavzu va testlaringiz modullarga birlashtiriladi.'}</p>
-          {filtersActive ? <button type="button" className="cp-btn" onClick={clear}>Filtrlarni tozalash</button> : <button type="button" className="cp-btn primary" onClick={() => (userId ? onCreate() : onRequireAccount?.())}><Plus size={16} /> Kurs yaratish</button>}
+          <p className="cp-soft" style={{ margin: '0 0 14px' }}>{programs.length ? 'Filtrlarni o‘zgartiring yoki tozalang.' : schemaUnavailable ? 'Kurs modullari va testlarini bazaga ulash ishlari yakunlangach yangi kurslar ochiladi.' : 'Birinchi kursni siz yarating: mavjud mavzu va testlaringiz modullarga birlashtiriladi.'}</p>
+          {filtersActive ? <button type="button" className="cp-btn" onClick={clear}>Filtrlarni tozalash</button> : <button type="button" className="cp-btn primary" disabled={schemaUnavailable} onClick={() => (userId ? onCreate() : onRequireAccount?.())}><Plus size={16} /> Kurs yaratish</button>}
         </div>
       ) : (
         <div className="cp-grid">
           {visible.map((p) => (
-            <ProgramCard key={p.id} program={p} stats={stats[p.id]} done={done[p.id] || 0} enrolled={!!enrollments[p.id]} categoryName={categoryName(p.category_id)} onOpen={() => onOpen(p.id)} />
+            <ProgramCard key={p.id} program={p} stats={stats[p.id]} done={done[p.id] || 0} enrolled={!!enrollments[p.id]} categoryName={categoryName(p.category_id)} onOpen={() => (p.legacy ? onOpenLegacy?.(p.legacyCourseId) : onOpen(p.id))} />
           ))}
         </div>
       )}
