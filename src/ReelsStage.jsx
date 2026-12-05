@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, Flame, Heart, Info, ListChecks, Music2, Settings, VolumeX, X } from 'lucide-react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, Flame, GraduationCap, Heart, Info, Lightbulb, ListChecks, Mountain, Music2, Rocket, Settings, Sprout, Target, Trophy, VolumeX, X } from 'lucide-react';
 import { createReelsAudio, moodForQuestion } from './reelsAudio.js';
 
 /* Reels rejimi: butun ekranli, vertikal "tasma" ko'rinishidagi test oynasi.
@@ -19,39 +19,123 @@ function hashString(value) {
   return h >>> 0;
 }
 
+const SCENE_ICONS = [BookOpen, Lightbulb, Rocket, Mountain, Target, Trophy, GraduationCap, Sprout];
+const PHRASES = [
+  'Bilim — eng katta boylik.', 'Har bir savol seni cho‘qqiga yaqinlashtiradi.', 'Xato — o‘rganishning bir qismi.',
+  'Bugungi mehnating — ertangi g‘alabang.', 'Kichik qadamlar katta natijaga olib boradi.', 'Maqsad sari davom et!',
+  'Sen buni eplaysan!', 'O‘qigan — o‘sadi.', 'Intilgan albatta erishadi.', 'Har kuni 1% yaxshiroq bo‘l.',
+  'Izlanish — muvaffaqiyat kaliti.', 'Orzu qilish kifoya emas — harakat qil.',
+];
+
 // Fon manbasi shu yerda almashtiriladi (keyinchalik savol mavzusiga mos fon / AI shu funksiyaga ulanadi).
+// Qo'shni savollar doim har xil ko'rinadi: mavzu savol tartibiga qarab almashadi.
 function backgroundFor(question, index) {
   const h = hashString(question?.id ?? index);
-  const [a, b] = PALETTES[h % PALETTES.length];
-  return { gradient: `linear-gradient(160deg, ${a}, ${b})`, photo: `https://picsum.photos/seed/upc${h}/720/1280` };
+  const theme = index % PALETTES.length;
+  const [a, b] = PALETTES[theme];
+  return {
+    gradient: `linear-gradient(160deg, ${a}, ${b})`,
+    Icon: SCENE_ICONS[theme],
+    phrase: PHRASES[(index * 5 + (h % 3)) % PHRASES.length],
+    accent: b,
+    photo: `https://picsum.photos/seed/upc${h}/540/960`,
+  };
 }
 
 function dataSaverOn() {
   try { return Boolean(navigator.connection?.saveData); } catch { return false; }
 }
 
-function ReelBg({ gradient, photo, wantPhoto, delay, current }) {
+function ReelBg({ gradient, photo, wantPhoto, delay, Icon, accent, scene }) {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!wantPhoto || !photo || loaded) return undefined;
     let dead = false;
     const timer = window.setTimeout(() => {
       const img = new Image();
-      img.decoding = 'async';
-      img.onload = () => { if (!dead) setLoaded(true); };
       img.src = photo;
+      // Rasm to'liq dekodlangandan keyingina ko'rsatiladi: o'tish paytida lag bo'lmaydi.
+      const done = () => { if (!dead) setLoaded(true); };
+      if (img.decode) img.decode().then(done, () => {}); else img.onload = done;
     }, delay);
     return () => { dead = true; window.clearTimeout(timer); };
   }, [wantPhoto, photo, loaded, delay]);
   return (
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden" style={{ background: gradient }}>
-      {wantPhoto && loaded && <div className={`reels-photo absolute inset-0 ${current ? 'reels-kenburns' : ''}`} style={{ backgroundImage: `url(${photo})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(0,0,0,.52) 0%,rgba(0,0,0,.26) 36%,rgba(0,0,0,.74) 100%)' }} />
+      {scene && <>
+        <div className="absolute" style={{ width: '120%', aspectRatio: '1', left: '-35%', top: '-18%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,.2), rgba(255,255,255,0) 68%)' }} />
+        <div className="absolute" style={{ width: '90%', aspectRatio: '1', right: '-40%', bottom: '4%', borderRadius: '50%', background: `radial-gradient(circle, ${accent}, rgba(255,255,255,0) 70%)`, opacity: .55 }} />
+        <Icon className="absolute" size={300} strokeWidth={1.1} style={{ right: '-60px', top: '16%', color: '#fff', opacity: .13 }} />
+        <Icon className="absolute" size={110} strokeWidth={1.4} style={{ left: '8%', bottom: '38%', color: '#fff', opacity: .09 }} />
+      </>}
+      {wantPhoto && loaded && <div className="reels-photo absolute inset-0" style={{ backgroundImage: `url(${photo})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.24) 36%,rgba(0,0,0,.7) 100%)' }} />
     </div>
   );
 }
 
-const glass = { background: 'rgba(0,0,0,.34)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,.18)', color: '#fff' };
+const glass = { background: 'rgba(0,0,0,.42)', border: '1px solid rgba(255,255,255,.2)', color: '#fff' };
+
+function qSizeFor(text, fontScale) {
+  const base = Math.round(24 * fontScale / 0.85);
+  const len = String(text || '').length;
+  const factor = len > 220 ? 0.72 : len > 140 ? 0.82 : len > 80 ? 0.92 : 1;
+  return Math.max(15, Math.round(base * factor));
+}
+
+const Slide = memo(function Slide({ question, i, role, answer, showResult, scene, photoAllowed, fontScale, correctAnim, wrongAnim, finished, cbRef }) {
+  const bg = backgroundFor(question, i);
+  const optSize = Math.max(13, Math.round(16 * fontScale / 0.85));
+  const live = role === 0;
+  const isMcq = question.type !== 'matching' && question.type !== 'open';
+  const { renderMedia, renderMath, renderOther, onSelect } = cbRef.current;
+  return (
+    <section aria-hidden={!live} className="absolute inset-0 flex flex-col" style={{ transform: `translate3d(0,${role * 100}%,0)`, pointerEvents: live ? 'auto' : 'none' }}>
+      <ReelBg gradient={bg.gradient} photo={bg.photo} wantPhoto={photoAllowed} scene={scene} Icon={bg.Icon} accent={bg.accent} delay={live ? 0 : 700} />
+      <div className="relative flex min-h-0 flex-1 flex-col" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 76px)' }}>
+        {isMcq ? (
+          <>
+            <div data-reels-scroll className="flex min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ paddingLeft: 20, paddingRight: 68 }}>
+              <div className="m-auto w-full py-3">
+                <p className="mb-2 text-xs italic" style={{ color: 'rgba(255,255,255,.78)', textShadow: '0 1px 8px rgba(0,0,0,.5)' }}>✦ {bg.phrase}</p>
+                <span className="mb-3 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold" style={{ ...glass, background: 'rgba(255,255,255,.18)' }}>Savol {i + 1}</span>
+                {!question.pdfSourceImageOnly && <h2 id={live ? `reels-q-${i}` : undefined} className="font-semibold leading-snug" style={{ color: '#fff', fontSize: qSizeFor(question.text, fontScale), textShadow: '0 2px 14px rgba(0,0,0,.55)' }}>{question.text}</h2>}
+                {renderMedia && <div className="mt-3">{renderMedia(question)}</div>}
+              </div>
+            </div>
+            <div data-reels-scroll data-reels-options role="group" aria-label="Javob variantlari" className="shrink-0 space-y-2 overflow-y-auto overscroll-contain px-3.5 pt-2" style={{ maxHeight: '54%', paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
+              {question.options.map((option, optionIndex) => {
+                const selected = answer === optionIndex;
+                const correct = showResult && optionIndex === question.correct;
+                const wrong = showResult && selected && optionIndex !== question.correct;
+                const anim = correct ? correctAnim : wrong ? wrongAnim : 'none';
+                const state = correct ? 'correct' : wrong ? 'wrong' : selected ? 'selected' : 'idle';
+                const light = question.optionsAreMath && state === 'idle';
+                const palette = {
+                  idle: { background: light ? 'rgba(255,255,255,.93)' : 'rgba(10,10,20,.45)', border: 'rgba(255,255,255,.3)' },
+                  selected: { background: 'rgba(255,255,255,.34)', border: '#fff' },
+                  correct: { background: 'rgba(30,170,100,.95)', border: '#b7f5d2' },
+                  wrong: { background: 'rgba(214,66,66,.95)', border: '#ffc9c9' },
+                }[state];
+                return (
+                  <button key={optionIndex} type="button" disabled={!live || showResult || finished} aria-pressed={selected} onClick={() => onSelect(question.id, optionIndex)} className={`flex min-h-[52px] w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left active:scale-[.985] ${showResult && anim !== 'none' ? `quiz-result-${anim}` : ''}`} style={{ background: palette.background, borderColor: palette.border, color: light ? '#111' : '#fff', fontSize: optSize, transition: 'background-color .18s, border-color .18s, transform .12s' }}>
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold" style={{ background: state === 'idle' ? (light ? '#e6e6e6' : 'rgba(255,255,255,.22)') : 'rgba(255,255,255,.92)', color: state === 'correct' ? '#0c7a45' : state === 'wrong' ? '#b32d2d' : state === 'selected' ? '#222' : light ? '#222' : '#fff' }}>{String.fromCharCode(65 + optionIndex)}</span>
+                    {question.pdfSourceImageOnly ? <span className="flex-1" /> : <span className="min-w-0 flex-1 font-medium leading-snug">{question.optionsAreMath && renderMath ? renderMath(option) : option}</span>}
+                    {correct && <Check size={20} className="shrink-0" />}{wrong && <X size={20} className="shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div data-reels-scroll className="mx-3 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-3xl p-4 shadow-2xl" style={{ background: cbRef.current.cardBg || '#fff', color: cbRef.current.cardInk || '#111', marginBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}>
+            {renderOther(question, i, answer, showResult)}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+});
 
 export default function ReelsStage({
   questions, index, answers, revealed, immediate, playerPrefs, fontScale, reelsPrefs, testId, title, cardBg, cardInk,
@@ -69,6 +153,8 @@ export default function ReelsStage({
   const toastTimer = useRef(null);
   const audioRef = useRef(null);
   const propsRef = useRef({});
+  const cbRef = useRef({});
+  cbRef.current = { onSelect, renderMedia, renderMath, renderOther, cardBg, cardInk };
   propsRef.current = { index, questions, paused, finished, onNavigate, onFinish, reelsPrefs };
   const [hearts, setHearts] = useState([]);
   const [toast, setToast] = useState('');
@@ -104,6 +190,21 @@ export default function ReelsStage({
     return audioRef.current;
   }
   useEffect(() => () => { audioRef.current?.dispose(); audioRef.current = null; }, []);
+  // Ilovadan chiqilganda, boshqa vkladkaga o'tilganda yoki ekran o'chganda musiqa to'xtaydi;
+  // qaytib kelganda (musiqa yoqiq bo'lsa) davom etadi.
+  useEffect(() => {
+    const silence = () => audioRef.current?.halt();
+    const wake = () => { if (!document.hidden && propsRef.current.reelsPrefs.music) audioRef.current?.start(); };
+    const onVisibility = () => (document.hidden ? silence() : wake());
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', silence);
+    window.addEventListener('pageshow', wake);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', silence);
+      window.removeEventListener('pageshow', wake);
+    };
+  }, []);
   useEffect(() => {
     if (!reelsPrefs.music) { audioRef.current?.stop(); return undefined; }
     const a = audio();
@@ -280,86 +381,25 @@ export default function ReelsStage({
   }
 
   /* ---------- Slayd ichi ---------- */
-  const qSize = (text) => {
-    const base = Math.round(24 * fontScale / 0.85);
-    const len = String(text || '').length;
-    const factor = len > 220 ? 0.72 : len > 140 ? 0.82 : len > 80 ? 0.92 : 1;
-    return Math.max(15, Math.round(base * factor));
-  };
-  const optSize = Math.max(13, Math.round(16 * fontScale / 0.85));
-
-  function renderSlide(i, role) {
-    const question = questions[i];
-    if (!question) return null;
-    const bg = backgroundFor(question, i);
-    const answer = answers[question.id];
-    const showResult = immediate && question.type !== 'open' && !!revealed[question.id];
-    const live = role === 0;
-    const isMcq = question.type !== 'matching' && question.type !== 'open';
-    return (
-      <section key={question.id} aria-hidden={!live} className="absolute inset-0 flex flex-col" style={{ transform: `translate3d(0,${role * 100}%,0)`, pointerEvents: live ? 'auto' : 'none', contentVisibility: live ? 'visible' : 'auto' }}>
-        <ReelBg gradient={bg.gradient} photo={bg.photo} wantPhoto={photoAllowed} delay={live ? 0 : 700} current={live} />
-        <div className="relative flex min-h-0 flex-1 flex-col" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 76px)' }}>
-          {isMcq ? (
-            <>
-              <div data-reels-scroll className="flex min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ paddingLeft: 20, paddingRight: 68 }}>
-                <div className="m-auto w-full py-3">
-                  <span className="mb-3 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold" style={{ ...glass, background: 'rgba(255,255,255,.16)' }}>Savol {i + 1}</span>
-                  {!question.pdfSourceImageOnly && <h2 id={live ? `reels-q-${i}` : undefined} className="font-semibold leading-snug" style={{ color: '#fff', fontSize: qSize(question.text), textShadow: '0 2px 14px rgba(0,0,0,.55)' }}>{question.text}</h2>}
-                  {renderMedia && <div className="mt-3">{renderMedia(question)}</div>}
-                </div>
-              </div>
-              <div data-reels-scroll data-reels-options role="group" aria-label="Javob variantlari" className="shrink-0 space-y-2 overflow-y-auto overscroll-contain px-3.5 pt-2" style={{ maxHeight: '54%', paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
-                {question.options.map((option, optionIndex) => {
-                  const selected = answer === optionIndex;
-                  const correct = showResult && optionIndex === question.correct;
-                  const wrong = showResult && selected && optionIndex !== question.correct;
-                  const anim = correct ? playerPrefs.correctAnimation : wrong ? playerPrefs.wrongAnimation : 'none';
-                  const state = correct ? 'correct' : wrong ? 'wrong' : selected ? 'selected' : 'idle';
-                  const light = question.optionsAreMath && state === 'idle';
-                  const palette = {
-                    idle: { background: light ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.15)', border: 'rgba(255,255,255,.28)' },
-                    selected: { background: 'rgba(255,255,255,.34)', border: '#fff' },
-                    correct: { background: 'rgba(30,170,100,.94)', border: '#b7f5d2' },
-                    wrong: { background: 'rgba(214,66,66,.94)', border: '#ffc9c9' },
-                  }[state];
-                  return (
-                    <button key={optionIndex} type="button" disabled={!live || showResult || finished} aria-pressed={selected} onClick={() => onSelect(question.id, optionIndex)} className={`flex min-h-[52px] w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left active:scale-[.985] ${showResult && anim !== 'none' ? `quiz-result-${anim}` : ''}`} style={{ background: palette.background, borderColor: palette.border, color: light ? '#111' : '#fff', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', fontSize: optSize, transition: 'background-color .18s, border-color .18s, transform .12s' }}>
-                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold" style={{ background: state === 'idle' ? (light ? '#e6e6e6' : 'rgba(255,255,255,.22)') : 'rgba(255,255,255,.9)', color: state === 'correct' ? '#0c7a45' : state === 'wrong' ? '#b32d2d' : '#222' }}>{String.fromCharCode(65 + optionIndex)}</span>
-                      {question.pdfSourceImageOnly ? <span className="flex-1" /> : <span className="min-w-0 flex-1 font-medium leading-snug">{question.optionsAreMath && renderMath ? renderMath(option) : option}</span>}
-                      {correct && <Check size={20} className="shrink-0" />}{wrong && <X size={20} className="shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <div data-reels-scroll className="mx-3 mb-3 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-3xl p-4 shadow-2xl" style={{ background: cardBg || '#fff', color: cardInk || '#111', marginBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}>
-              {renderOther(question, i, answer, showResult)}
-            </div>
-          )}
-        </div>
-      </section>
-    );
-  }
-
   const railBtn = 'flex h-11 w-11 items-center justify-center rounded-full active:scale-95';
   const segments = count <= 40;
 
   return (
     <div className="absolute inset-0 flex justify-center bg-black">
       <style>{`
-@keyframes reels-kb{from{transform:scale(1.02)}to{transform:scale(1.12)}}
 @keyframes reels-photo-in{from{opacity:0}to{opacity:1}}
 @keyframes reels-heart{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-120%) scale(1)}}
 @keyframes reels-toast{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 .reels-photo{animation:reels-photo-in .6s ease-out both}
-.reels-kenburns{animation:reels-photo-in .6s ease-out both,reels-kb 18s ease-out forwards}
-@media(prefers-reduced-motion:reduce){.reels-photo,.reels-kenburns{animation:none}}
+@media(prefers-reduced-motion:reduce){.reels-photo{animation:none}}
 `}</style>
       <div ref={stageRef} onClick={handleTap} className="relative h-full w-full max-w-[480px] select-none overflow-hidden" style={{ overscrollBehavior: 'none' }} aria-label="Reels uslubidagi savollar">
         <div ref={trackRef} className="absolute inset-0 will-change-transform">
-          {[-1, 0, 1].map((role) => renderSlide(index + role, role))}
+          {[-1, 0, 1].map((role) => {
+            const q = questions[index + role];
+            if (!q) return null;
+            return <Slide key={q.id} question={q} i={index + role} role={role} answer={answers[q.id]} showResult={immediate && q.type !== 'open' && !!revealed[q.id]} scene={reelsPrefs.bg !== 'gradient'} photoAllowed={photoAllowed} fontScale={fontScale} correctAnim={playerPrefs.correctAnimation} wrongAnim={playerPrefs.wrongAnimation} finished={finished} cbRef={cbRef} />;
+          })}
         </div>
 
         {/* Yuqori qism: progress + sarlavha */}
@@ -399,7 +439,7 @@ export default function ReelsStage({
           {autoScroll && <button type="button" onClick={onCancelAuto} className="shrink-0 rounded-lg px-2 py-1 font-semibold" style={{ background: 'rgba(255,255,255,.22)' }}>Bekor</button>}
         </div>}
 
-        {toast && <div className="pointer-events-none absolute left-1/2 z-30 rounded-full px-4 py-2 text-xs font-semibold text-white" style={{ top: 'calc(env(safe-area-inset-top) + 124px)', background: 'rgba(0,0,0,.62)', backdropFilter: 'blur(8px)', animation: 'reels-toast .2s ease-out both' }}>{toast}</div>}
+        {toast && <div className="pointer-events-none absolute left-1/2 z-30 rounded-full px-4 py-2 text-xs font-semibold text-white" style={{ top: 'calc(env(safe-area-inset-top) + 124px)', background: 'rgba(0,0,0,.62)', animation: 'reels-toast .2s ease-out both' }}>{toast}</div>}
 
         {hearts.map((heart) => <Heart key={heart.id} aria-hidden="true" size={84} fill="#ff4d6d" className="pointer-events-none absolute z-30" style={{ left: heart.x, top: heart.y, color: '#ff4d6d', animation: 'reels-heart .72s ease-out forwards', filter: 'drop-shadow(0 4px 12px rgba(0,0,0,.4))' }} />)}
       </div>

@@ -97,6 +97,20 @@ export function createReelsAudio() {
       master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.4);
       window.clearInterval(timer);
       timer = null;
+      // Fade tugagach audio oqimini to'liq to'xtatamiz (fonda ham chalmasligi uchun).
+      window.setTimeout(() => { if (!playing) ctx?.suspend?.(); }, 500);
+    },
+    // Ilova fonga o'tganda yoki ekran o'chganda: ovoz zudlik bilan o'chadi va audio muzlaydi.
+    halt() {
+      playing = false;
+      window.clearInterval(timer);
+      timer = null;
+      if (!ctx) return;
+      try {
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setValueAtTime(0, ctx.currentTime);
+        ctx.suspend?.();
+      } catch {}
     },
     setVolume(value) {
       volume = Math.max(0, Math.min(1, value));

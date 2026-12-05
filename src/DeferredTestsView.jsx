@@ -7,7 +7,7 @@ const PdfQuestionImage = lazy(() => import('./PdfQuestionImage.jsx'));
 const NationalCertificate = lazy(() => import('./NationalCertificate.jsx'));
 const LuckyWheel = lazy(() => import('./LuckyWheel.jsx'));
 const ReelsStage = lazy(() => import('./ReelsStage.jsx'));
-const DEFAULT_REELS_PREFS = { bg: 'photo', music: false, musicMode: 'change', volume: 0.35, sfx: true };
+const DEFAULT_REELS_PREFS = { bg: 'scene', music: false, musicMode: 'change', volume: 0.35, sfx: true };
 const AUTO_ADVANCE_DELAYS = [1, 1.5, 2, 3, 4, 5, 6, 8, 10];
 const QUIZ_LIST_BATCH_SIZE = 12;
 const CORRECT_ANIMATION_OPTIONS = [{ id: 'pop', title: 'Yengil sakrash' }, { id: 'glow', title: 'Yorqin belgi' }, { id: 'slide', title: 'Silliq siljish' }, { id: 'none', title: 'Animatsiyasiz' }];
@@ -334,8 +334,8 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
   const reelsStageRef = useRef(null);
   const reelsQuestionBodyRef = useRef(null);
   const reelsAdvanceRef = useRef(null);
-  const [reelsPrefs, setReelsPrefs] = useState(() => { try { return { ...DEFAULT_REELS_PREFS, ...JSON.parse(localStorage.getItem('upcourse-reels-prefs') || '{}') }; } catch { return { ...DEFAULT_REELS_PREFS }; } });
-  const updateReelsPrefs = (patch) => setReelsPrefs((current) => { const next = { ...current, ...patch }; try { localStorage.setItem('upcourse-reels-prefs', JSON.stringify(next)); } catch {} return next; });
+  const [reelsPrefs, setReelsPrefs] = useState(() => { try { return { ...DEFAULT_REELS_PREFS, ...JSON.parse(localStorage.getItem('upcourse-reels-prefs-v2') || '{}') }; } catch { return { ...DEFAULT_REELS_PREFS }; } });
+  const updateReelsPrefs = (patch) => setReelsPrefs((current) => { const next = { ...current, ...patch }; try { localStorage.setItem('upcourse-reels-prefs-v2', JSON.stringify(next)); } catch {} return next; });
   const swipeStartRef = useRef(null);
   const lastWheelAdvanceRef = useRef(0);
   const justSwipedRef = useRef(false);
@@ -1124,8 +1124,8 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
             {playerPrefs.autoScroll && <section className="rounded-xl border p-3" style={{ background: C.surface, borderColor: C.rule }} aria-label="Avtomatik o‘tish vaqti"><div className="mb-2 text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Keyingisiga o‘tish vaqti</div><div className="grid grid-cols-2 gap-2">{[['To‘g‘ri javob', 'autoAdvanceCorrectSeconds', 2], ['Xato javob', 'autoAdvanceWrongSeconds', 3]].map(([label, key, fallback]) => <label key={key} className="min-w-0 text-xs" style={{ ...fontBody, color: C.inkSoft }}>{label}<select value={normalizedDelay(playerPrefs[key], fallback)} onChange={(event) => updatePlayerPrefs({ [key]: Number(event.target.value) })} className="mt-1 w-full rounded-lg border px-2 py-2 text-sm" style={{ ...fontMono, color: C.ink, background: C.paper, borderColor: C.rule }} aria-label={`${label}dan keyin kutish`}>{AUTO_ADVANCE_DELAYS.map((delay) => <option key={delay} value={delay}>{delay} soniya</option>)}</select></label>)}</div></section>}
             {viewMode === 'reels' && <section className="rounded-xl border p-3" style={{ background: C.surface, borderColor: C.rule }} aria-label="Reels sozlamalari">
               <div className="mb-2 text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Reels sozlamalari</div>
-              <div className="grid grid-cols-2 gap-2">
-                {[['photo', 'Fon rasmlari'], ['gradient', 'Faqat ranglar']].map(([id, label]) => <button key={id} type="button" aria-pressed={reelsPrefs.bg === id} onClick={() => updateReelsPrefs({ bg: id })} className="rounded-lg border px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.bg === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.bg === id ? C.gold : C.rule }}>{label}</button>)}
+              <div className="grid grid-cols-3 gap-2">
+                {[['scene', 'Ruhlantiruvchi fon'], ['photo', 'Tabiat rasmlari'], ['gradient', 'Faqat ranglar']].map(([id, label]) => <button key={id} type="button" aria-pressed={reelsPrefs.bg === id} onClick={() => updateReelsPrefs({ bg: id })} className="rounded-lg border px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.bg === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.bg === id ? C.gold : C.rule }}>{label}</button>)}
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {[[true, 'Musiqa yoqiq'], [false, 'Musiqa o‘chiq']].map(([id, label]) => <button key={label} type="button" aria-pressed={reelsPrefs.music === id} onClick={() => updateReelsPrefs({ music: id })} className="rounded-lg border px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.music === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.music === id ? C.gold : C.rule }}>{label}</button>)}
