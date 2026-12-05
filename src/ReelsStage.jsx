@@ -209,13 +209,13 @@ export default function ReelsStage({
     if (!reelsPrefs.music) { audioRef.current?.stop(); return undefined; }
     const a = audio();
     a.setVolume(reelsPrefs.volume);
-    a.setMood(reelsPrefs.musicMode === 'change' ? moodForQuestion(index) : 'lofi');
+    a.setMood(reelsPrefs.musicMode === 'change' ? moodForQuestion(index) : (reelsPrefs.track || 'lofi'));
     if (!a.start()) return undefined;
     // Brauzer birinchi bosishgacha ovozni to'xtatib turishi mumkin.
     const resume = () => a.start();
     window.addEventListener('pointerdown', resume, { once: true });
     return () => window.removeEventListener('pointerdown', resume);
-  }, [reelsPrefs.music, reelsPrefs.musicMode, reelsPrefs.volume, index]);
+  }, [reelsPrefs.music, reelsPrefs.musicMode, reelsPrefs.track, reelsPrefs.volume, index]);
 
   const prevRevealed = useRef({});
   useEffect(() => {

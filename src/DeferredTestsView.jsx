@@ -7,7 +7,7 @@ const PdfQuestionImage = lazy(() => import('./PdfQuestionImage.jsx'));
 const NationalCertificate = lazy(() => import('./NationalCertificate.jsx'));
 const LuckyWheel = lazy(() => import('./LuckyWheel.jsx'));
 const ReelsStage = lazy(() => import('./ReelsStage.jsx'));
-const DEFAULT_REELS_PREFS = { bg: 'scene', music: false, musicMode: 'change', volume: 0.35, sfx: true };
+const DEFAULT_REELS_PREFS = { bg: 'scene', music: false, musicMode: 'change', track: 'lofi', volume: 0.35, sfx: true };
 const AUTO_ADVANCE_DELAYS = [1, 1.5, 2, 3, 4, 5, 6, 8, 10];
 const QUIZ_LIST_BATCH_SIZE = 12;
 const CORRECT_ANIMATION_OPTIONS = [{ id: 'pop', title: 'Yengil sakrash' }, { id: 'glow', title: 'Yorqin belgi' }, { id: 'slide', title: 'Silliq siljish' }, { id: 'none', title: 'Animatsiyasiz' }];
@@ -1134,6 +1134,9 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {[['change', 'Savolda o‘zgaradi'], ['fixed', 'O‘zgarmaydi']].map(([id, label]) => <button key={id} type="button" aria-pressed={reelsPrefs.musicMode === id} onClick={() => updateReelsPrefs({ musicMode: id })} className="rounded-lg border px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.musicMode === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.musicMode === id ? C.gold : C.rule }}>{label}</button>)}
                 </div>
+                {reelsPrefs.musicMode === 'fixed' && <div className="mt-2 grid grid-cols-3 gap-2">
+                  {[['lofi', 'Lo-fi'], ['calm', 'Sokin'], ['focus', 'Diqqat'], ['dawn', 'Ertalab'], ['rain', 'Yomg‘ir'], ['study', 'Mashq']].map(([id, label]) => <button key={id} type="button" aria-pressed={reelsPrefs.track === id} onClick={() => updateReelsPrefs({ track: id })} className="rounded-lg border px-2 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.track === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.track === id ? C.gold : C.rule }}>{label}</button>)}
+                </div>}
                 <label className="mt-2 flex items-center gap-3 text-xs" style={{ ...fontBody, color: C.inkSoft }}>Ovoz<input type="range" min="0.05" max="1" step="0.05" value={reelsPrefs.volume} onChange={(event) => updateReelsPrefs({ volume: Number(event.target.value) })} className="min-w-0 flex-1" aria-label="Musiqa balandligi" /></label>
               </>}
               <button type="button" role="switch" aria-checked={!!reelsPrefs.sfx} onClick={() => updateReelsPrefs({ sfx: !reelsPrefs.sfx })} className="mt-2 flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: C.paper, borderColor: C.rule }}>Javob ovozi (to‘g‘ri / xato)<span>{reelsPrefs.sfx ? 'Yoqiq' : 'O‘chiq'}</span></button>
