@@ -7,7 +7,8 @@ const PdfQuestionImage = lazy(() => import('./PdfQuestionImage.jsx'));
 const NationalCertificate = lazy(() => import('./NationalCertificate.jsx'));
 const LuckyWheel = lazy(() => import('./LuckyWheel.jsx'));
 const ReelsStage = lazy(() => import('./ReelsStage.jsx'));
-const DEFAULT_REELS_PREFS = { bg: 'scene', music: false, musicMode: 'change', track: 'lofi', volume: 0.35, sfx: true };
+import { DEFAULT_TRACK, MUSIC_OPTIONS } from './reelsCatalog.js';
+const DEFAULT_REELS_PREFS = { bg: 'scene', music: false, musicMode: 'change', track: DEFAULT_TRACK, volume: 0.35, sfx: true };
 const AUTO_ADVANCE_DELAYS = [1, 1.5, 2, 3, 4, 5, 6, 8, 10];
 const QUIZ_LIST_BATCH_SIZE = 12;
 const CORRECT_ANIMATION_OPTIONS = [{ id: 'pop', title: 'Yengil sakrash' }, { id: 'glow', title: 'Yorqin belgi' }, { id: 'slide', title: 'Silliq siljish' }, { id: 'none', title: 'Animatsiyasiz' }];
@@ -1125,7 +1126,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
             {viewMode === 'reels' && <section className="rounded-xl border p-3" style={{ background: C.surface, borderColor: C.rule }} aria-label="Reels sozlamalari">
               <div className="mb-2 text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Reels sozlamalari</div>
               <div className="grid grid-cols-3 gap-2">
-                {[['scene', 'Ruhlantiruvchi fon'], ['photo', 'Tabiat rasmlari'], ['gradient', 'Faqat ranglar']].map(([id, label]) => <button key={id} type="button" aria-pressed={reelsPrefs.bg === id} onClick={() => updateReelsPrefs({ bg: id })} className="rounded-lg border px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.bg === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.bg === id ? C.gold : C.rule }}>{label}</button>)}
+                {[['scene', 'Jonli fon'], ['photo', 'Tabiat rasmlari'], ['gradient', 'Faqat ranglar']].map(([id, label]) => <button key={id} type="button" aria-pressed={reelsPrefs.bg === id} onClick={() => updateReelsPrefs({ bg: id })} className="rounded-lg border px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.bg === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.bg === id ? C.gold : C.rule }}>{label}</button>)}
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {[[true, 'Musiqa yoqiq'], [false, 'Musiqa o‘chiq']].map(([id, label]) => <button key={label} type="button" aria-pressed={reelsPrefs.music === id} onClick={() => updateReelsPrefs({ music: id })} className="rounded-lg border px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.music === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.music === id ? C.gold : C.rule }}>{label}</button>)}
@@ -1135,7 +1136,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
                   {[['change', 'Savolda o‘zgaradi'], ['fixed', 'O‘zgarmaydi']].map(([id, label]) => <button key={id} type="button" aria-pressed={reelsPrefs.musicMode === id} onClick={() => updateReelsPrefs({ musicMode: id })} className="rounded-lg border px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.musicMode === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.musicMode === id ? C.gold : C.rule }}>{label}</button>)}
                 </div>
                 {reelsPrefs.musicMode === 'fixed' && <div className="mt-2 grid grid-cols-3 gap-2">
-                  {[['lofi', 'Lo-fi'], ['calm', 'Sokin'], ['focus', 'Diqqat'], ['dawn', 'Ertalab'], ['study', 'Mashq']].map(([id, label]) => <button key={id} type="button" aria-pressed={reelsPrefs.track === id} onClick={() => updateReelsPrefs({ track: id })} className="rounded-lg border px-2 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.track === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.track === id ? C.gold : C.rule }}>{label}</button>)}
+                  {MUSIC_OPTIONS.map(({ id, label }) => <button key={id} type="button" aria-pressed={reelsPrefs.track === id} onClick={() => updateReelsPrefs({ track: id })} className="rounded-lg border px-2 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.track === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.track === id ? C.gold : C.rule }}>{label}</button>)}
                 </div>}
                 <label className="mt-2 flex items-center gap-3 text-xs" style={{ ...fontBody, color: C.inkSoft }}>Ovoz<input type="range" min="0.05" max="1" step="0.05" value={reelsPrefs.volume} onChange={(event) => updateReelsPrefs({ volume: Number(event.target.value) })} className="min-w-0 flex-1" aria-label="Musiqa balandligi" /></label>
               </>}

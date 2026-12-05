@@ -1,41 +1,107 @@
-// Reels rejimi uchun sokin, o'qish/test ishlashga mos musiqa va ovoz effektlari.
-// Hech qanday audio fayl yuklanmaydi: hammasi WebAudio orqali brauzerning o'zida sintez qilinadi.
-// Haqiqiy mp3 treklar qo'shilsa, faqat shu fayl almashtiriladi.
+// Reels rejimi musiqasi.
+// Reels/shorts'larda eng ko'p ishlatiladigan JANRLAR (phonk, hype/dance, trap, afro, lo-fi) uslubidagi
+// ORIGINAL loop'lar: hammasi WebAudio orqali brauzerning o'zida sintez qilinadi, audio fayl yuklanmaydi.
+// Hech bir mavjud qo'shiqning kuyi ishlatilmagan.
+// Haqiqiy mp3 trek qo'shish uchun: src/reelsCatalog.js
+
+import { DEFAULT_TRACK, MUSIC_OPTIONS, REELS_TRACKS } from './reelsCatalog.js';
 
 const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+const N = null;
+// 16 belgi = bir takt (16-lik nota). x = zarba, X = urg'u, o = yengil (ghost), . = jimlik
+const pat = (s) => Array.from(String(s || '').padEnd(16, '.')).map((c) => (c === 'X' ? 1.25 : c === 'x' ? 1 : c === 'o' ? 0.5 : 0));
 
-// Har bir "trek": o'z tonalligi, tempi, asbobi va ritmi bor.
-export const REELS_MOODS = {
-  // Yumshoq elektr piano + yengil baraban (lo-fi)
-  lofi: { bpm: 74, lead: 'epiano', drums: 'soft', pad: true, density: 0.55, prog: [[57, 60, 64, 67], [53, 57, 60, 64], [60, 64, 67, 71], [55, 59, 62, 64]], pent: [69, 72, 74, 76, 79] },
-  // Sokin pad + qo'ng'iroqcha (baraban yo'q)
-  calm: { bpm: 56, lead: 'bell', drums: 'none', pad: true, density: 0.3, prog: [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]], pent: [72, 74, 76, 79, 81, 84] },
-  // Arpeggio pluck + yengil ritm (diqqat uchun)
-  focus: { bpm: 84, lead: 'pluck', drums: 'hat', pad: true, density: 0.7, arp: true, prog: [[50, 53, 57, 60], [46, 50, 53, 57], [53, 57, 60, 64], [48, 55, 60, 64]], pent: [74, 77, 79, 81, 84] },
-  // Sekin pianino akkordlari (ertalab kayfiyati)
-  dawn: { bpm: 62, lead: 'piano', drums: 'none', pad: true, density: 0.45, arp: true, prog: [[55, 59, 62, 66], [52, 55, 59, 64], [48, 52, 55, 59], [50, 54, 57, 62]], pent: [67, 71, 74, 76, 79] },
-  // Marimba + yumshoq zarb (mashq kayfiyati)
-  study: { bpm: 70, lead: 'marimba', drums: 'kick', pad: false, density: 0.6, prog: [[53, 57, 60, 64], [50, 53, 57, 60], [58, 62, 65, 69], [48, 52, 55, 60]], pent: [72, 74, 77, 79, 81] },
+// Har bir janr: tempi, akkordlar (4 takt), zarb naqshlari, bas va "hook" melodiyasi.
+const MOODS = {
+  // Drift phonk: cowbell hook + chuqur 808 + qorong'i pad
+  phonk: {
+    bpm: 138, tone: 14000, reverb: 0.1, kickKind: 'deep',
+    chords: [[57, 60, 64], [57, 60, 64], [53, 57, 60], [55, 59, 62]], pad: 0.03,
+    kick: 'x.....x...x.....', snare: '', clap: '....X.......X...', hat: 'x.x.x.x.x.x.xxxx', open: '', shaker: '', rim: '',
+    bass: { type: '808', roots: [33, 33, 29, 31], hits: 'x.....x...x...o.' },
+    lead: {
+      inst: 'cowbell', vel: 1,
+      hook: [
+        [69, N, N, 72, N, N, 69, N, 76, N, 74, N, 72, N, N, N],
+        [69, N, N, 72, N, N, 69, N, 74, N, 72, N, 71, N, N, N],
+        [69, N, N, 72, N, N, 69, N, 76, N, 74, N, 72, N, N, N],
+        [67, N, N, 69, N, N, 72, N, 71, N, 69, N, 67, N, N, N],
+      ],
+    },
+  },
+  // Hype / dance: four-on-the-floor + yorqin saw arpeggio
+  hype: {
+    bpm: 124, tone: 14000, reverb: 0.16, kickKind: 'punch',
+    chords: [[60, 63, 67], [56, 60, 63], [63, 67, 70], [58, 62, 65]], pad: 0.025,
+    kick: 'x...x...x...x...', snare: '', clap: '....x.......x...', hat: 'o.o.o.o.o.o.o.o.', open: '..x...x...x...x.', shaker: '', rim: '',
+    bass: { type: 'sub', roots: [48, 44, 51, 46], hits: '..x...x...x...x.' },
+    lead: { inst: 'saw', vel: 1, hold: 1.7, shift: 12, arp: [0, N, 1, N, 2, N, 3, N, 0, N, 1, N, 2, N, 1, N] },
+  },
+  // Trap: half-time, uzun 808, sovuq qo'ng'iroq melodiyasi
+  trap: {
+    bpm: 144, tone: 14000, reverb: 0.2, kickKind: 'deep',
+    chords: [[64, 67, 71], [60, 64, 67], [55, 59, 62], [62, 66, 69]], pad: 0.02,
+    kick: 'X.......o.x.....', snare: '', clap: '........X.......', hat: 'x.x.x.x.x.x.xxxx', open: '', shaker: '', rim: '',
+    bass: { type: '808', roots: [40, 36, 43, 38], hits: 'x.......o.x.....' },
+    lead: {
+      inst: 'bell', vel: 1.1, hold: 3,
+      hook: [
+        [79, N, N, 76, N, N, 71, N, N, N, 76, N, N, N, N, N],
+        [79, N, N, 76, N, N, 72, N, N, N, 76, N, N, N, N, N],
+        [79, N, N, 74, N, N, 71, N, N, N, 74, N, N, N, N, N],
+        [78, N, N, 74, N, N, 69, N, N, N, 74, N, N, N, 76, 78],
+      ],
+    },
+  },
+  // Afro / amapiano groove: log drum + marimba riff + shaker
+  afro: {
+    bpm: 112, swing: 0.07, tone: 14000, reverb: 0.14, kickKind: 'soft',
+    chords: [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]], pad: 0.02,
+    kick: 'x...x...x...x...', snare: '', clap: '', hat: '', open: '', shaker: 'xoxoxoxoxoxoxoxo', rim: '....o..o....x...',
+    bass: { type: 'log', roots: [45, 41, 48, 43], hits: 'x..x..x...x...x.', offsets: [0, 0, 7, 0, 5] },
+    lead: {
+      inst: 'marimba', vel: 1.2,
+      hook: [[76, N, N, 74, N, 72, N, N, 74, N, 76, N, N, 72, N, 69]],
+    },
+  },
+  // Lo-fi: sokin variant (diqqat to'plash uchun)
+  lofi: {
+    bpm: 76, swing: 0.12, tone: 3200, reverb: 0.3, kickKind: 'soft',
+    chords: [[57, 60, 64, 67], [53, 57, 60, 64], [60, 64, 67, 71], [55, 59, 62, 64]], pad: 0.035,
+    kick: 'x.....o...x.....', snare: '', clap: '', hat: 'o.o.o.o.o.o.o.o.', open: '', shaker: '', rim: '....x.......x...',
+    bass: { type: 'sub', roots: [45, 41, 48, 43], hits: 'x.....x.......o.' },
+    lead: { inst: 'epiano', vel: 1, hold: 4, shift: 12, arp: [0, N, N, 2, N, N, 1, N, 3, N, N, N, 2, N, 1, N] },
+  },
 };
-const MOOD_ORDER = ['lofi', 'calm', 'focus', 'dawn', 'study'];
+['kick', 'snare', 'clap', 'hat', 'open', 'shaker', 'rim'].forEach((key) => { Object.values(MOODS).forEach((m) => { m[key] = pat(m[key]); }); });
+Object.values(MOODS).forEach((m) => { m.bass.hits = pat(m.bass.hits); });
 
-export const REELS_MOOD_LABELS = { lofi: 'Lo-fi', calm: 'Sokin', focus: 'Diqqat', dawn: 'Ertalab', study: 'Mashq' };
+const SYNTH_IDS = Object.keys(MOODS);
+const trackFor = (id) => REELS_TRACKS.find((t) => t.id === id);
+const normalize = (id) => (SYNTH_IDS.includes(id) || trackFor(id) ? id : DEFAULT_TRACK);
 
+// Savol almashganda janr ham almashadi (reelsda har bir "surish" — yangi sado kabi).
 export function moodForQuestion(index) {
-  return MOOD_ORDER[Math.abs(index) % MOOD_ORDER.length];
+  return MUSIC_OPTIONS[Math.abs(index) % MUSIC_OPTIONS.length].id;
 }
 
 export function createReelsAudio() {
   let ctx = null;
+  let bus = null;
   let master = null;
+  let tone = null;
+  let wet = null;
+  let sat = null;
   let sfxGain = null;
   let noiseBuf = null;
   let timer = null;
-  let mood = 'lofi';
+  let mood = normalize(DEFAULT_TRACK);
+  let pending = null;
   let nextTime = 0;
   let step = 0;
   let volume = 0.35;
   let playing = false;
+  let el = null; // mp3 trek uchun <audio>
 
   function makeImpulse(seconds, decay) {
     const length = Math.floor(ctx.sampleRate * seconds);
@@ -52,21 +118,39 @@ export function createReelsAudio() {
     const AudioCtx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
     if (!AudioCtx) return false;
     ctx = new AudioCtx();
+    // bus -> kompressor -> limiter -> master(ovoz balandligi) -> ton filtri -> chiqish
+    bus = ctx.createGain();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.18;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -2; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.06;
     master = ctx.createGain();
     master.gain.value = 0;
-    const lowpass = ctx.createBiquadFilter();
-    lowpass.type = 'lowpass';
-    lowpass.frequency.value = 3200;
-    // Yengil aks-sado (reverb): ovoz "xonada" chalingandek yumshoq eshitiladi.
+    tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 14000;
     const reverb = ctx.createConvolver();
-    reverb.buffer = makeImpulse(2.2, 2.6);
-    const wet = ctx.createGain();
-    wet.gain.value = 0.32;
-    master.connect(lowpass);
-    master.connect(reverb);
+    reverb.buffer = makeImpulse(1.6, 2.8);
+    wet = ctx.createGain();
+    wet.gain.value = 0.14;
+    bus.connect(comp);
+    const makeup = ctx.createGain();
+    makeup.gain.value = 1.8;
+    comp.connect(makeup);
+    comp.connect(reverb);
     reverb.connect(wet);
-    wet.connect(lowpass);
-    lowpass.connect(ctx.destination);
+    wet.connect(makeup);
+    makeup.connect(limiter);
+    limiter.connect(master);
+    master.connect(tone);
+    tone.connect(ctx.destination);
+    // 808/bas uchun yumshoq "to'yintirish": telefon dinamigida past tovush ham eshitilishi uchun
+    sat = ctx.createWaveShaper();
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < curve.length; i += 1) { const x = (i / (curve.length - 1)) * 2 - 1; curve[i] = Math.tanh(2.4 * x); }
+    sat.curve = curve;
+    sat.oversample = '2x';
+    sat.connect(bus);
     sfxGain = ctx.createGain();
     sfxGain.gain.value = 0.6;
     sfxGain.connect(ctx.destination);
@@ -87,98 +171,209 @@ export function createReelsAudio() {
     g.gain.linearRampToValueAtTime(gain, when + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
     o.connect(g);
-    g.connect(dest || master);
+    g.connect(dest || bus);
     o.start(when);
     o.stop(when + duration + 0.05);
   }
 
-  // Asboblar
-  const instruments = {
-    piano: (f, t, d, v = 1) => { osc('triangle', f, t, d * 1.2, 0.09 * v, 0.006); osc('sine', f * 2, t, d * 0.5, 0.03 * v, 0.004); },
-    epiano: (f, t, d, v = 1) => { osc('sine', f, t, d * 1.1, 0.085 * v, 0.008); osc('sine', f * 4, t, 0.18, 0.025 * v, 0.003); osc('triangle', f, t, d * 0.8, 0.03 * v, 0.01, undefined, 7); },
-    bell: (f, t, d, v = 1) => { osc('sine', f, t, d * 2.4, 0.075 * v, 0.004); osc('sine', f * 2.76, t, d * 1.1, 0.025 * v, 0.003); osc('sine', f * 5.4, t, d * 0.4, 0.01 * v, 0.003); },
-    pluck: (f, t, d, v = 1) => { osc('triangle', f, t, d * 0.7, 0.085 * v, 0.004); osc('square', f, t, 0.12, 0.012 * v, 0.003); },
-    marimba: (f, t, d, v = 1) => { osc('sine', f, t, d * 0.55, 0.11 * v, 0.003); osc('sine', f * 4, t, 0.08, 0.04 * v, 0.002); },
-  };
+  function noise(when, duration, type, freq, gain, attack, q = 0.7) {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(gain, when + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+    src.connect(f);
+    f.connect(g);
+    g.connect(bus);
+    src.start(when, Math.random());
+    src.stop(when + duration + 0.05);
+  }
 
-  function kick(t, v = 1) {
+  /* ---------- Zarblar ---------- */
+  function kick(t, v, kind) {
+    const spec = { deep: [165, 44, 0.1, 0.5, 0.7], punch: [150, 50, 0.06, 0.26, 0.7], soft: [115, 48, 0.12, 0.32, 0.5] }[kind] || [115, 48, 0.12, 0.32, 0.6];
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(110, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
+    o.frequency.setValueAtTime(spec[0], t);
+    o.frequency.exponentialRampToValueAtTime(spec[1], t + spec[2]);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.17 * v, t + 0.005);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    g.gain.linearRampToValueAtTime(spec[4] * Math.min(v, 1), t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + spec[3]);
     o.connect(g);
-    g.connect(master);
+    g.connect(bus);
     o.start(t);
-    o.stop(t + 0.32);
+    o.stop(t + spec[3] + 0.05);
+    if (kind !== 'soft') noise(t, 0.02, 'highpass', 3000, 0.18 * Math.min(v, 1), 0.001);
+  }
+  const clap = (t, v) => { [0, 0.011, 0.022].forEach((d) => noise(t + d, 0.03, 'bandpass', 1500, 0.34 * v, 0.001, 0.9)); noise(t + 0.03, 0.18, 'bandpass', 1400, 0.26 * v, 0.002, 0.8); };
+  const snare = (t, v) => { noise(t, 0.16, 'highpass', 1800, 0.2 * v, 0.002); osc('sine', 190, t, 0.12, 0.18 * v, 0.002); };
+  const hat = (t, v, open) => noise(t, open ? 0.24 : 0.05, 'highpass', 7500, (open ? 0.12 : 0.11) * v, 0.002);
+  const shaker = (t, v) => noise(t, 0.05, 'bandpass', 6500, 0.12 * v, 0.004, 1.2);
+  const rim = (t, v) => { osc('square', 820, t, 0.04, 0.12 * v, 0.001); noise(t, 0.04, 'highpass', 3500, 0.1 * v, 0.001); };
+
+  /* ---------- Bas ---------- */
+  function bass(type, f, t, d, v) {
+    if (type === '808') {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f * 1.7, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.07);
+      const len = Math.max(0.2, d * 0.95);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.34 * Math.min(v, 1), t + 0.006);
+      g.gain.setValueAtTime(0.34 * Math.min(v, 1), t + len * 0.55);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g);
+      g.connect(sat);
+      o.start(t);
+      o.stop(t + len + 0.05);
+      osc('triangle', f * 2, t, Math.min(len, 0.4), 0.12, 0.006, sat);
+    } else if (type === 'log') {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f * 1.8, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.42 * Math.min(v, 1), t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+      o.connect(g);
+      g.connect(sat);
+      o.start(t);
+      o.stop(t + 0.35);
+      osc('triangle', f * 2, t, 0.14, 0.12, 0.004, sat);
+    } else {
+      // 'sub': qisqa, yumshoq bas
+      osc('sine', f, t, Math.min(Math.max(d, 0.15), 0.5), 0.36 * Math.min(v, 1), 0.006, sat);
+      osc('triangle', f * 2, t, 0.12, 0.08, 0.004, sat);
+    }
   }
 
-  function hat(t, v = 1) {
-    const src = ctx.createBufferSource();
-    src.buffer = noiseBuf;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 7500;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.028 * v, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-    src.connect(hp);
-    hp.connect(g);
-    g.connect(master);
-    src.start(t, Math.random());
-    src.stop(t + 0.08);
+  /* ---------- Melodiya asboblari ---------- */
+  const instruments = {
+    cowbell: (f, t, d, v = 1) => {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = Math.min(f * 3, 5000);
+      bp.Q.value = 1.1;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.32 * v, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      bp.connect(g);
+      g.connect(bus);
+      [f, f * 1.504].forEach((freq) => { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = freq; o.connect(bp); o.start(t); o.stop(t + 0.32); });
+    },
+    saw: (f, t, d, v = 1) => {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 4;
+      lp.frequency.setValueAtTime(5200, t);
+      lp.frequency.exponentialRampToValueAtTime(1400, t + d);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.12 * v, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d * 1.05);
+      [-7, 7].forEach((cents) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = cents; o.connect(lp); o.start(t); o.stop(t + d * 1.1); });
+      lp.connect(g);
+      g.connect(bus);
+    },
+    bell: (f, t, d, v = 1) => { osc('sine', f, t, d * 1.6, 0.2 * v, 0.004); osc('sine', f * 2.76, t, d * 0.8, 0.07 * v, 0.003); osc('sine', f * 5.4, t, d * 0.3, 0.03 * v, 0.003); },
+    marimba: (f, t, d, v = 1) => { osc('sine', f, t, d * 0.55, 0.26 * v, 0.003); osc('sine', f * 4, t, 0.08, 0.08 * v, 0.002); },
+    epiano: (f, t, d, v = 1) => { osc('sine', f, t, d * 1.1, 0.12 * v, 0.008); osc('sine', f * 4, t, 0.18, 0.035 * v, 0.003); osc('triangle', f, t, d * 0.8, 0.04 * v, 0.01, undefined, 7); },
+  };
+
+  function playStep(m, bar, s, t, stepDur) {
+    const chord = m.chords[bar % m.chords.length];
+    if (s === 0 && m.pad) chord.forEach((n, i) => osc('sine', hz(n), t, stepDur * 16 * 1.05, m.pad, 0.5, undefined, i % 2 ? 6 : -6));
+    if (m.kick[s]) kick(t, m.kick[s], m.kickKind);
+    if (m.snare[s]) snare(t, m.snare[s]);
+    if (m.clap[s]) clap(t, m.clap[s]);
+    if (m.hat[s]) hat(t, m.hat[s] * (s % 4 === 0 ? 1 : 0.8), false);
+    if (m.open[s]) hat(t, m.open[s], true);
+    if (m.shaker[s]) shaker(t, m.shaker[s]);
+    if (m.rim[s]) rim(t, m.rim[s]);
+    const b = m.bass;
+    if (b.hits[s]) {
+      let len = 1;
+      while (len < 16 - s && !b.hits[s + len]) len += 1;
+      let idx = 0;
+      for (let k = 0; k < s; k += 1) if (b.hits[k]) idx += 1;
+      const note = b.roots[bar % b.roots.length] + (b.offsets ? b.offsets[idx % b.offsets.length] : 0);
+      bass(b.type, hz(note), t, len * stepDur, b.hits[s]);
+    }
+    const l = m.lead;
+    let note = N;
+    if (l.hook) note = l.hook[bar % l.hook.length][s];
+    else if (l.arp && l.arp[s] !== N) { const tones = [...chord, chord[0] + 12]; note = tones[l.arp[s] % tones.length] + (l.shift || 0); }
+    if (note !== N && note !== undefined) instruments[l.inst](hz(note), t, stepDur * (l.hold || 2), l.vel ?? 1);
+  }
+
+  function applyMood(id) {
+    mood = id;
+    step = 0;
+    const m = MOODS[id];
+    if (m && ctx) {
+      tone.frequency.setTargetAtTime(m.tone, ctx.currentTime, 0.05);
+      wet.gain.setTargetAtTime(m.reverb, ctx.currentTime, 0.05);
+    }
   }
 
   function schedule() {
-    if (!ctx || !playing) return;
-    const m = REELS_MOODS[mood];
-    const beat = 60 / m.bpm;
-    const lead = instruments[m.lead];
-    while (nextTime < ctx.currentTime + 0.6) {
-      const chord = m.prog[Math.floor(step / 8) % m.prog.length];
-      const sub = step % 8;
-      if (sub === 0) {
-        if (m.pad) chord.forEach((n, i) => { osc('sine', hz(n), nextTime, beat * 4.4, 0.04, 1.1, undefined, i % 2 ? 6 : -6); });
-        osc('sine', hz(chord[0] - 12), nextTime, beat * 3.6, 0.085, 0.05); // bas
-      }
-      // zarblar
-      if (m.drums === 'soft' || m.drums === 'kick') { if (sub === 0 || (m.drums === 'soft' && sub === 5) || (m.drums === 'kick' && sub === 4)) kick(nextTime, 0.8); }
-      if (m.drums === 'soft' || m.drums === 'hat') { if (sub % 2 === 1) hat(nextTime, sub === 5 ? 1.2 : 0.8); }
-      // melodiya
-      if (m.arp) {
-        if (sub % 1 === 0 && Math.random() < m.density) {
-          const order = [0, 1, 2, 3, 2, 1, 2, 1];
-          lead(hz(chord[order[sub]] + 12), nextTime, beat * 1.4, 0.9);
-        }
-      } else if (Math.random() < m.density) {
-        const useChord = sub % 2 === 0 && Math.random() < 0.55;
-        const note = useChord ? chord[Math.floor(Math.random() * chord.length)] + 12 : m.pent[Math.floor(Math.random() * m.pent.length)];
-        lead(hz(note), nextTime, beat * 1.6, sub === 0 ? 1.1 : 0.85);
-      }
-      nextTime += beat / 2;
+    if (!ctx || !playing || trackFor(mood)) return;
+    while (nextTime < ctx.currentTime + 0.5) {
+      if (pending && step % 16 === 0) { const next = pending; pending = null; applyMood(next); }
+      const m = MOODS[mood];
+      const stepDur = 60 / m.bpm / 4;
+      const bar = Math.floor(step / 16) % 4;
+      const s = step % 16;
+      const swing = m.swing && s % 2 === 1 ? m.swing * stepDur : 0;
+      playStep(m, bar, s, nextTime + swing, stepDur);
+      nextTime += stepDur;
       step += 1;
     }
+  }
+
+  /* ---------- mp3 treklar ---------- */
+  function loadTrack() {
+    const track = trackFor(mood);
+    if (!track) { el?.pause(); return; }
+    if (!el) { el = new Audio(); el.loop = true; el.preload = 'auto'; }
+    if (el.dataset.id !== track.id) { el.src = track.src; el.dataset.id = track.id; }
+    el.volume = Math.min(1, volume * 1.5);
+    if (playing) { const p = el.play(); p?.catch?.(() => {}); }
+  }
+
+  // Sintezator ishga tushadi (taymer yo'q bo'lsa) va ovoz yumshoq ko'tariladi.
+  function runSynth() {
+    if (timer) return;
+    nextTime = ctx.currentTime + 0.1;
+    applyMood(mood);
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
+    master.gain.linearRampToValueAtTime(volume, ctx.currentTime + 0.8);
+    timer = window.setInterval(schedule, 120);
+    schedule();
   }
 
   return {
     start() {
       if (!ensure()) return false;
       ctx.resume?.();
-      if (playing) return true;
       playing = true;
-      nextTime = ctx.currentTime + 0.1;
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
-      master.gain.linearRampToValueAtTime(volume, ctx.currentTime + 1.2);
-      timer = window.setInterval(schedule, 150);
-      schedule();
+      if (trackFor(mood)) loadTrack();
+      else { el?.pause(); runSynth(); }
       return true;
     },
     stop() {
+      el?.pause();
       if (!ctx || !playing) return;
       playing = false;
       master.gain.cancelScheduledValues(ctx.currentTime);
@@ -193,6 +388,7 @@ export function createReelsAudio() {
       playing = false;
       window.clearInterval(timer);
       timer = null;
+      el?.pause();
       if (!ctx) return;
       try {
         master.gain.cancelScheduledValues(ctx.currentTime);
@@ -202,12 +398,17 @@ export function createReelsAudio() {
     },
     setVolume(value) {
       volume = Math.max(0, Math.min(1, value));
+      if (el) el.volume = Math.min(1, volume * 1.5);
       if (ctx && playing) master.gain.linearRampToValueAtTime(volume, ctx.currentTime + 0.15);
     },
+    // Janr keyingi takt boshida almashadi (mp3 trek bo'lsa — darhol).
     setMood(name) {
-      if (!REELS_MOODS[name] || name === mood) return;
-      mood = name;
-      step = Math.ceil(step / 8) * 8; // keyingi akkord boshidan o'zgaradi
+      const id = normalize(name);
+      if (id === mood && !pending) return;
+      if (!ctx || !playing) { mood = id; step = 0; pending = null; return; }
+      if (trackFor(id)) { pending = null; mood = id; loadTrack(); return; }
+      if (trackFor(mood)) { el?.pause(); pending = null; mood = id; if (timer) { nextTime = ctx.currentTime + 0.05; applyMood(id); } else runSynth(); return; }
+      pending = id === mood ? null : id;
     },
     sfx(kind) {
       if (!ensure()) return;
@@ -227,6 +428,7 @@ export function createReelsAudio() {
       window.clearInterval(timer);
       timer = null;
       playing = false;
+      if (el) { el.pause(); el.removeAttribute('src'); el = null; }
       try { ctx?.close(); } catch {}
       ctx = null;
     },

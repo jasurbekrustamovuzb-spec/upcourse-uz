@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, Flame, GraduationCap, Heart, Info, Lightbulb, ListChecks, Mountain, Music2, Rocket, Settings, Sprout, Target, Trophy, VolumeX, X } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, Flame, Heart, Info, ListChecks, Music2, Settings, VolumeX, X } from 'lucide-react';
 import { createReelsAudio, moodForQuestion } from './reelsAudio.js';
 
 /* Reels rejimi: butun ekranli, vertikal "tasma" ko'rinishidagi test oynasi.
@@ -19,15 +19,40 @@ function hashString(value) {
   return h >>> 0;
 }
 
-const SCENE_ICONS = [BookOpen, Lightbulb, Rocket, Mountain, Target, Trophy, GraduationCap, Sprout];
-const PHRASES = [
-  'Bilim — eng katta boylik.', 'Har bir savol seni cho‘qqiga yaqinlashtiradi.', 'Xato — o‘rganishning bir qismi.',
-  'Bugungi mehnating — ertangi g‘alabang.', 'Kichik qadamlar katta natijaga olib boradi.', 'Maqsad sari davom et!',
-  'Sen buni eplaysan!', 'O‘qigan — o‘sadi.', 'Intilgan albatta erishadi.', 'Har kuni 1% yaxshiroq bo‘l.',
-  'Izlanish — muvaffaqiyat kaliti.', 'Orzu qilish kifoya emas — harakat qil.',
+// Motivatsion gap o'rniga: savol ustidagi bo'sh joyda foydalanuvchini o'ylashga undaydigan savol turadi.
+// (Faol eslash: javobni variantlarga qaramasdan oldin o'ylab ko'rish — o'rganishga ham yordam beradi.)
+const PROMPTS = [
+  'Variantlarga qarashdan oldin: javobing nima?',
+  'Bu savolning kalit so‘zi qaysi?',
+  'Bu savolni do‘stingga bir gapda tushuntira olasanmi?',
+  'Qaysi ikkita variant aniq noto‘g‘ri?',
+  'Javobingga necha foiz ishonasan?',
+  'Bu savolda tuzoq bormi?',
+  '10 soniyada javob bera olasanmi?',
+  'Imtihonda shu savol tushsa, yecha olasanmi?',
+  'Bu qoidaga hayotdan misol topa olasanmi?',
+  'Bir reels vaqtida nechta savol yecha olasan?',
+  'Bugun rekordingni yangilaysanmi?',
+  'Birinchi o‘qishdayoq tushundingmi?',
+  'Bu mavzuni oxirgi marta qachon takrorlagan eding?',
+  'Do‘sting bu savolni yecha oladimi?',
+  'Miyang hozir diqqat rejimidami?',
+  'Shu mavzuda yana qaysi savol berilishi mumkin?',
+  'Avval o‘ylab ko‘r: to‘g‘ri javob qanday bo‘lishi kerak?',
+  'Bugun nechta savolni xatosiz yechasan?',
+  'Shu savolga birinchi urinishda to‘g‘ri javob berasanmi?',
+  'Eng qiyin savol hali oldinda — tayyormisan?',
 ];
 
-// Fon manbasi shu yerda almashtiriladi (keyinchalik savol mavzusiga mos fon / AI shu funksiyaga ulanadi).
+// Har bir mavzu rangi uchun "suzib yuruvchi" belgilar (jonli fon).
+const SCENE_EMOJIS = [
+  ['📚', '💡', '✨', '🧠'], ['🚀', '🌟', '🛰️', '✨'], ['🎯', '🔥', '💪', '⚡'], ['🌱', '📈', '🍀', '💚'],
+  ['🏆', '🥇', '⭐', '👑'], ['🧠', '💡', '🔍', '📖'], ['🎓', '📝', '✏️', '🧩'], ['🧭', '💎', '🌊', '✨'],
+];
+const CONFETTI_COLORS = ['#ffd23f', '#ff5d8f', '#4cc9f0', '#7ae582', '#ffffff', '#ff9f1c'];
+const rnd = (k) => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
+
+// Fon manbasi shu yerda almashtiriladi (keyinchalik savol mavzusiga mos fon / video shu funksiyaga ulanadi).
 // Qo'shni savollar doim har xil ko'rinadi: mavzu savol tartibiga qarab almashadi.
 function backgroundFor(question, index) {
   const h = hashString(question?.id ?? index);
@@ -35,8 +60,9 @@ function backgroundFor(question, index) {
   const [a, b] = PALETTES[theme];
   return {
     gradient: `linear-gradient(160deg, ${a}, ${b})`,
-    Icon: SCENE_ICONS[theme],
-    phrase: PHRASES[(index * 5 + (h % 3)) % PHRASES.length],
+    emojis: SCENE_EMOJIS[theme],
+    seed: h % 997,
+    prompt: PROMPTS[(index * 7 + (h % 3)) % PROMPTS.length],
     accent: b,
     photo: `https://picsum.photos/seed/upc${h}/540/960`,
   };
@@ -46,7 +72,7 @@ function dataSaverOn() {
   try { return Boolean(navigator.connection?.saveData); } catch { return false; }
 }
 
-function ReelBg({ gradient, photo, wantPhoto, delay, Icon, accent, scene }) {
+function ReelBg({ gradient, photo, wantPhoto, delay, emojis, seed, accent, scene, live }) {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!wantPhoto || !photo || loaded) return undefined;
@@ -61,12 +87,14 @@ function ReelBg({ gradient, photo, wantPhoto, delay, Icon, accent, scene }) {
     return () => { dead = true; window.clearTimeout(timer); };
   }, [wantPhoto, photo, loaded, delay]);
   return (
-    <div aria-hidden="true" className="absolute inset-0 overflow-hidden" style={{ background: gradient }}>
+    <div aria-hidden="true" className="absolute inset-0 overflow-hidden" style={{ background: gradient, '--run': live ? 'running' : 'paused' }}>
       {scene && <>
-        <div className="absolute" style={{ width: '120%', aspectRatio: '1', left: '-35%', top: '-18%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,.2), rgba(255,255,255,0) 68%)' }} />
-        <div className="absolute" style={{ width: '90%', aspectRatio: '1', right: '-40%', bottom: '4%', borderRadius: '50%', background: `radial-gradient(circle, ${accent}, rgba(255,255,255,0) 70%)`, opacity: .55 }} />
-        <Icon className="absolute" size={240} strokeWidth={1} style={{ left: '50%', top: '17%', marginLeft: -120, color: '#fff', opacity: .16 }} />
-        <Icon className="absolute" size={110} strokeWidth={1.4} style={{ left: '8%', bottom: '38%', color: '#fff', opacity: .09 }} />
+        {/* Jonli fon: sekin siljuvchi yorug' dog'lar + pastdan tepaga suzuvchi belgilar (faqat transform/opacity — yengil) */}
+        <div className="reels-blob" style={{ width: '120%', left: '-35%', top: '-18%', background: 'radial-gradient(circle, rgba(255,255,255,.24), rgba(255,255,255,0) 68%)', animationDuration: '14s' }} />
+        <div className="reels-blob" style={{ width: '95%', right: '-40%', bottom: '2%', background: `radial-gradient(circle, ${accent}, rgba(255,255,255,0) 70%)`, opacity: .6, animationDuration: '18s', animationDirection: 'alternate-reverse' }} />
+        {Array.from({ length: 7 }, (_, k) => (
+          <span key={k} className="reels-float" style={{ left: `${4 + Math.floor(rnd(seed + k * 3) * 84)}%`, fontSize: 20 + Math.floor(rnd(seed + k * 7) * 24), animationDuration: `${9 + Math.floor(rnd(seed + k) * 8)}s`, animationDelay: `-${Math.floor(rnd(seed + k * 5) * 12)}s`, '--dx': `${Math.floor((rnd(seed + k * 11) - 0.5) * 90)}px` }}>{emojis[k % emojis.length]}</span>
+        ))}
       </>}
       {wantPhoto && loaded && <div className="reels-photo absolute inset-0" style={{ backgroundImage: `url(${photo})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
       <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.24) 36%,rgba(0,0,0,.7) 100%)' }} />
@@ -97,23 +125,43 @@ function Rail({ vertical, saved, music, hasDescription, cbRef }) {
   );
 }
 
-const Slide = memo(function Slide({ question, i, role, answer, showResult, scene, photoAllowed, fontScale, correctAnim, wrongAnim, finished, saved, music, hasDescription, cbRef }) {
+const Slide = memo(function Slide({ question, i, role, answer, showResult, scene, photoAllowed, fontScale, correctAnim, wrongAnim, finished, saved, music, hasDescription, streak, cbRef }) {
   const bg = backgroundFor(question, i);
   const optSize = Math.max(13, Math.round(16 * fontScale / 0.85));
   const live = role === 0;
   const isMcq = question.type !== 'matching' && question.type !== 'open';
+  // To'g'ri javobda konfetti: faqat javob shu zahoti ochilganda (qaytib kelganda takrorlanmaydi).
+  const [boom, setBoom] = useState(false);
+  const shownRef = useRef(showResult);
+  useEffect(() => {
+    const justRevealed = !shownRef.current && showResult;
+    shownRef.current = showResult;
+    if (!(justRevealed && live && isMcq && answer === question.correct)) return undefined;
+    setBoom(true);
+    const timer = window.setTimeout(() => setBoom(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [showResult]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prompt = streak >= 3 ? `${streak} ta ketma-ket to‘g‘ri! Seriyani davom ettira olasanmi?` : bg.prompt;
   const { renderMedia, renderMath, renderOther, onSelect } = cbRef.current;
   const badge = <span className="mr-2 inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-lg px-1.5 align-middle text-[13px] font-bold" style={{ background: 'rgba(255,255,255,.22)', color: '#fff', fontSize: 13, lineHeight: 1, textShadow: 'none' }} aria-label={`Savol ${i + 1}`}>{i + 1}</span>;
   return (
     <section aria-hidden={!live} className="absolute inset-0 flex flex-col" style={{ transform: `translate3d(0,${role * 100}%,0)`, pointerEvents: live ? 'auto' : 'none' }}>
-      <ReelBg gradient={bg.gradient} photo={bg.photo} wantPhoto={photoAllowed} scene={scene} Icon={bg.Icon} accent={bg.accent} delay={live ? 0 : 700} />
+      <ReelBg gradient={bg.gradient} photo={bg.photo} wantPhoto={photoAllowed} scene={scene} emojis={bg.emojis} seed={bg.seed} accent={bg.accent} live={live} delay={live ? 0 : 700} />
+      {boom && <div aria-hidden="true" className="pointer-events-none absolute left-1/2 z-20" style={{ top: '58%' }}>
+        {Array.from({ length: 24 }, (_, k) => (
+          <i key={k} className="reels-confetti" style={{ background: CONFETTI_COLORS[k % CONFETTI_COLORS.length], '--dx': `${Math.round((rnd(k + 1) - 0.5) * 340)}px`, '--dy': `${-Math.round(140 + rnd(k + 40) * 260)}px`, '--rot': `${Math.round((rnd(k + 80) - 0.5) * 900)}deg`, animationDelay: `${Math.round(rnd(k + 120) * 90)}ms` }} />
+        ))}
+      </div>}
       <div className="relative flex min-h-0 flex-1 flex-col" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 72px)' }}>
         {isMcq ? (
           <>
             <div className="relative flex min-h-0 flex-1 flex-col">
-              {/* Yuqori bo'sh joy: ruhlantiruvchi gap (savol uzun bo'lsa o'zi qisqarib yo'qoladi) */}
-              <div aria-hidden="true" className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-9 text-center">
-                <p className="font-medium italic leading-snug" style={{ color: 'rgba(255,255,255,.88)', fontSize: 19, textShadow: '0 2px 14px rgba(0,0,0,.5)' }}>“{bg.phrase}”</p>
+              {/* Yuqori bo'sh joy: o'ylantiruvchi savol (savol uzun bo'lsa o'zi qisqarib yo'qoladi) */}
+              <div aria-hidden="true" className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-8 text-center">
+                <div className="flex flex-col items-center gap-2.5">
+                  <span className="rounded-full px-3 py-1 text-[11px] font-bold tracking-wide" style={{ background: 'rgba(255,255,255,.16)', border: '1px solid rgba(255,255,255,.22)', color: '#fff' }}>{streak >= 3 ? `🔥 ${streak} ta seriya` : '🤔 O‘ylab ko‘r'}</span>
+                  <p className="font-bold leading-snug" style={{ color: '#fff', fontSize: 22, textShadow: '0 2px 16px rgba(0,0,0,.55)' }}>{prompt}</p>
+                </div>
               </div>
               {/* Savol: variantlar tepasida, chap tomonda (Shorts'dagi izoh kabi) */}
               <div data-reels-scroll className="shrink-0 overflow-y-auto overscroll-contain" style={{ maxHeight: '100%', paddingLeft: 16, paddingRight: 68, paddingBottom: 12 }}>
@@ -232,7 +280,7 @@ export default function ReelsStage({
     if (!reelsPrefs.music) { audioRef.current?.stop(); return undefined; }
     const a = audio();
     a.setVolume(reelsPrefs.volume);
-    a.setMood(reelsPrefs.musicMode === 'change' ? moodForQuestion(index) : (reelsPrefs.track || 'lofi'));
+    a.setMood(reelsPrefs.musicMode === 'change' ? moodForQuestion(index) : reelsPrefs.track);
     if (!a.start()) return undefined;
     // Brauzer birinchi bosishgacha ovozni to'xtatib turishi mumkin.
     const resume = () => a.start();
@@ -416,14 +464,20 @@ export default function ReelsStage({
 @keyframes reels-heart{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-120%) scale(1)}}
 @keyframes reels-toast{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 .reels-photo{animation:reels-photo-in .6s ease-out both}
-@media(prefers-reduced-motion:reduce){.reels-photo{animation:none}}
+@keyframes reels-drift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(10%,12%,0) scale(1.2)}}
+@keyframes reels-rise{0%{transform:translate3d(0,0,0) rotate(-10deg);opacity:0}14%{opacity:.5}86%{opacity:.5}100%{transform:translate3d(var(--dx,0),-112vh,0) rotate(16deg);opacity:0}}
+@keyframes reels-confetti{0%{transform:translate3d(0,0,0) rotate(0);opacity:1}45%{opacity:1}100%{transform:translate3d(var(--dx),calc(var(--dy) + 300px),0) rotate(var(--rot));opacity:0}}
+.reels-blob{position:absolute;aspect-ratio:1;border-radius:50%;will-change:transform;animation:reels-drift 14s ease-in-out infinite alternate;animation-play-state:var(--run,running)}
+.reels-float{position:absolute;top:100%;line-height:1;will-change:transform,opacity;opacity:0;animation:reels-rise 12s linear infinite;animation-play-state:var(--run,running);filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.reels-confetti{position:absolute;left:0;top:0;width:9px;height:14px;border-radius:2px;opacity:0;animation:reels-confetti 1.25s cubic-bezier(.2,.7,.3,1) forwards}
+@media(prefers-reduced-motion:reduce){.reels-photo{animation:none}.reels-blob,.reels-confetti{animation:none}.reels-float{display:none}}
 `}</style>
       <div ref={stageRef} onClick={handleTap} className="relative h-full w-full max-w-[480px] select-none overflow-hidden" style={{ overscrollBehavior: 'none' }} aria-label="Reels uslubidagi savollar">
         <div ref={trackRef} className="absolute inset-0 will-change-transform">
           {[-1, 0, 1].map((role) => {
             const q = questions[index + role];
             if (!q) return null;
-            return <Slide key={q.id} question={q} i={index + role} role={role} answer={answers[q.id]} showResult={immediate && q.type !== 'open' && !!revealed[q.id]} scene={reelsPrefs.bg !== 'gradient'} photoAllowed={photoAllowed} fontScale={fontScale} correctAnim={playerPrefs.correctAnimation} wrongAnim={playerPrefs.wrongAnimation} finished={finished} saved={saved.includes(q.id)} music={!!reelsPrefs.music} hasDescription={hasDescription} cbRef={cbRef} />;
+            return <Slide key={q.id} question={q} i={index + role} role={role} answer={answers[q.id]} showResult={immediate && q.type !== 'open' && !!revealed[q.id]} scene={reelsPrefs.bg !== 'gradient'} photoAllowed={photoAllowed} fontScale={fontScale} correctAnim={playerPrefs.correctAnimation} wrongAnim={playerPrefs.wrongAnimation} finished={finished} saved={saved.includes(q.id)} music={!!reelsPrefs.music} hasDescription={hasDescription} streak={role === 0 ? streak : 0} cbRef={cbRef} />;
           })}
         </div>
 
