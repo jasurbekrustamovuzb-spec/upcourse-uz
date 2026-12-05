@@ -32,16 +32,17 @@ export const REELS_TRACKS = [
 export const MUSIC_OPTIONS = [...SYNTH_MOODS, ...REELS_TRACKS.map(({ id, label }) => ({ id, label }))];
 export const DEFAULT_TRACK = 'hype';
 
-// Haqiqiy VIDEO fonlar (Reels rejimi). Fayllarni public/videos/ papkasiga qo'ying.
-// Savol raqamiga qarab navbat bilan almashadi. Fayl yo'q bo'lsa, o'sha o'rinda chizilgan sahna ko'rsatiladi.
-// Tavsiya: vertikal (9:16), 720x1280, 5-10 soniya (aylanuvchi loop), ovozsiz, H.264 .mp4, 2-5 MB.
+// Haqiqiy VIDEO fonlar (Reels rejimi). Ikki yo'li bor, ikkalasini aralashtirsa ham bo'ladi:
+//   1) HAVOLA orqali (yuklash shart emas): to'g'ridan-to'g'ri video fayl manzili, oxiri .mp4 yoki .webm
+//        'https://sayt.com/papka/dengiz.mp4'
+//   2) O'z faylingiz: public/videos/ papkaga qo'ying va  '/videos/dengiz.mp4'  deb yozing.
+// Savol raqamiga qarab navbat bilan almashadi. Havola ishlamasa yoki ro'yxat bo'sh bo'lsa,
+// o'sha o'rinda chizilgan sahna ko'rsatiladi (sayt buzilmaydi).
+//
+// ESLATMA: YouTube / Instagram / TikTok SAHIFA havolalari ishlamaydi (ular video fayl emas).
+// Faqat tijoriy foydalanishga ruxsat berilgan videolarni oling (masalan Pexels, Pixabay, Mixkit).
+// Boshqa birovning serveridagi havola o'chib ketishi mumkin. Tavsiya: 5-15 soniya, 720p, 3 MB dan kam.
 export const REELS_VIDEOS = [
-  '/videos/ocean.mp4',    // dengiz tubi
-  '/videos/space.mp4',    // koinot, galaktika
-  '/videos/animals.mp4',  // hayvonlar olami
-  '/videos/city.mp4',     // tungi shahar
-  '/videos/f1.mp4',       // Formula 1
-  '/videos/skydive.mp4',  // parashyut
-  '/videos/balloons.mp4', // havo sharlari / tog'lar
-  '/videos/aurora.mp4',   // shimol nuri
+  // 'https://sayt.com/papka/dengiz.mp4',
+  // 'https://sayt.com/papka/kosmos.mp4',
 ];
