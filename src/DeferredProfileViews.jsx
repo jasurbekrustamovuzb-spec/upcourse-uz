@@ -6,6 +6,7 @@ import { signInWithGoogle, switchGoogleAccount } from './supabaseClient.js';
 import TeamBattleLibrary from './TeamBattleLibrary.jsx';
 
 const PausedTestsPanel = lazy(() => import('./PausedTestsPanel.jsx'));
+const LearningDashboard = lazy(() => import('./course/LearningDashboard.jsx'));
 const SharedResourcesPanel = lazy(() => import('./DeferredSharedResources.jsx').then((module) => ({ default: module.SharedResourcesPanel })));
 export function PublicProfileView({ username, courses, tests, onBack, onOpenItem, onOpenProfile, onOpenChat, session }) {
   const [loading, setLoading] = useState(true);
@@ -435,9 +436,9 @@ export function ProfileView({ session, profile, authLoading, pausedTests, onResu
 
   return (
     <div>
-      <div className="rounded-sm overflow-hidden mb-6" style={{ background: C.surface, border: `1px solid ${C.rule}` }}>
-        <div className="h-28 sm:h-32" style={{ background: bannerGradient(profile.bannerKey) }} />
-        <div className="px-5 pb-5 -mt-12 relative">
+      <div className="-mx-5 sm:mx-0 overflow-hidden mb-6 border-y sm:border sm:rounded-3xl" style={{ background: C.surface, borderColor: C.rule }}>
+        <div className="h-36 sm:h-48" style={{ background: bannerGradient(profile.bannerKey) }} />
+        <div className="px-5 sm:px-8 pb-6 -mt-14 relative">
           <div className="flex items-end justify-between gap-3">
             <div
               className="w-24 h-24 rounded-full flex items-center justify-center flex-shrink-0"
@@ -518,6 +519,7 @@ export function ProfileView({ session, profile, authLoading, pausedTests, onResu
       </div>
 
       {!!pausedTests?.length && <Suspense fallback={null}><PausedTestsPanel attempts={pausedTests} placement="profile" onResume={onResumePausedTest} onVisibilityChange={onPausedTestVisibilityChange} /></Suspense>}
+      <Suspense fallback={null}><LearningDashboard session={session} /></Suspense>
       <SectionHeading eyebrow="Mening hisobim" title="Mening kurs va testlarim" />
       <div className="grid sm:grid-cols-2 gap-4">
         <button onClick={() => goSubTab('kurslar')} className="flex items-center justify-between p-5 rounded-sm text-left transition-transform hover:-translate-y-0.5" style={{ background: C.surface, border: `1px solid ${C.rule}` }}>

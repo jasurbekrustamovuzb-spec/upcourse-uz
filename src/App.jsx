@@ -26,6 +26,7 @@ const DeferredSharedResourcesPanel = lazy(() => import('./DeferredSharedResource
 const CommunityChatView = lazy(() => import('./CommunityChat.jsx'));
 export const PublicCollectionsView = lazy(() => import('./PublicCollections.jsx'));
 const CourseLinkedTestsView = lazy(() => import('./CourseLinkedTests.jsx'));
+const CoursePlatform = lazy(() => import('./CoursePlatform.jsx'));
 const LearningTasksModal = lazy(() => import('./LearningTasks.jsx'));
 const DeferredTestsView = lazy(() => import('./DeferredTestsView.jsx').then((module) => ({ default: module.TestsView })));
 const DeferredCourseBody = lazy(() => import('./DeferredCourseContent.jsx').then((module) => ({ default: module.CourseBody })));
@@ -2177,7 +2178,7 @@ export function PinnedAddButton({ icon: Icon, label, onClick }) {
   );
 }
 
-function CoursesView({ courses, categories, updateCourse, deleteCourse, renameCategory, deleteCategory, onGoToCommunity, onOpenTasks, onOpenTest, onReadingChange, isAdmin, session, onRequireAccount, initialOpenId, initialCategoryId, ensureCourseContent, isLoading, learningTaskComplete, pausedTests, onResumePausedTest, onPausedTestVisibilityChange, onShareToFollowers }) {
+function CoursesView({ profile, courses, categories, updateCourse, deleteCourse, renameCategory, deleteCategory, onGoToCommunity, onOpenTasks, onOpenTest, onReadingChange, isAdmin, session, onRequireAccount, initialOpenId, initialCategoryId, ensureCourseContent, isLoading, learningTaskComplete, pausedTests, onResumePausedTest, onPausedTestVisibilityChange, onShareToFollowers }) {
   const { theme } = useContext(ThemeContext);
   const [categoryId, setCategoryId] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -2185,6 +2186,7 @@ function CoursesView({ courses, categories, updateCourse, deleteCourse, renameCa
   const [loadingCourseId, setLoadingCourseId] = useState(null);
   const [courseLoadErrorId, setCourseLoadErrorId] = useState(null);
   const [query, setQuery] = useState('');
+  const [cpMode, setCpMode] = useState('home');
   const { pushNav, back } = useContext(NavContext);
   const goCategory = (id) => { setCategoryId(id); pushNav(() => setCategoryId(null)); };
   const loadCourseContent = (id) => {
@@ -2252,9 +2254,9 @@ function CoursesView({ courses, categories, updateCourse, deleteCourse, renameCa
   const noSearchResults = isSearching && matchedCategories.length === 0 && matchedCourses.length === 0;
 
   useEffect(() => {
-    if (onReadingChange) onReadingChange(!!active);
+    if (onReadingChange) onReadingChange(!!active || cpMode === 'player');
     return () => { if (onReadingChange) onReadingChange(false); };
-  }, [active, onReadingChange]);
+  }, [active, cpMode, onReadingChange]);
 
   if (editing) {
     return (
@@ -2348,9 +2350,13 @@ function CoursesView({ courses, categories, updateCourse, deleteCourse, renameCa
   if (!categoryId) {
     return (
       <div>
+        <Suspense fallback={<SectionLoading label="Kurslar yuklanmoqda…" compact />}>
+          <CoursePlatform session={session} profile={profile} categories={approvedCategories} isAdmin={isAdmin} onModeChange={setCpMode} onRequireAccount={onRequireAccount} />
+        </Suspense>
+        {cpMode === 'home' && (
+        <div className="mt-12">
         <PinnedAddButton icon={BookOpen} label="Mavzu qoʻshish" onClick={() => onGoToCommunity('kurslar')} />
         {!!pausedTests?.length && <Suspense fallback={null}><PausedTestsPanel attempts={pausedTests} onResume={onResumePausedTest} onVisibilityChange={onPausedTestVisibilityChange} /></Suspense>}
-        {!isSearching && <CourseRecommendationCarousel items={recommendationItems} categories={categories} onOpen={goCourse} session={session} onRequireAccount={onRequireAccount} />}
         <div className="flex items-stretch gap-2 mb-5">
           <SearchBox className="flex-1 !mb-0" value={query} onChange={setQuery} placeholder="Mavzu yoki soha nomi boʻyicha qidirish..." />
           <button
@@ -2434,7 +2440,7 @@ function CoursesView({ courses, categories, updateCourse, deleteCourse, renameCa
           )
         ) : (
           <>
-          <BrowseHeading icon={BookOpen} kind="course" eyebrow={`${approvedCategories.filter((cat) => approved.some((c) => c.categoryId === cat.id)).length} ta soha`} title="Kurslar" />
+          <BrowseHeading icon={BookOpen} kind="course" eyebrow={`${approvedCategories.filter((cat) => approved.some((c) => c.categoryId === cat.id)).length} ta soha`} title="Mavzular kutubxonasi" />
           <CategoryGrid
             categories={approvedCategories.filter((cat) => approved.some((c) => c.categoryId === cat.id))}
             itemsByCategory={approved.reduce((acc, c) => { acc[c.categoryId] = (acc[c.categoryId] || 0) + 1; return acc; }, {})}
@@ -2449,6 +2455,8 @@ function CoursesView({ courses, categories, updateCourse, deleteCourse, renameCa
             onShareCategory={onShareToFollowers ? (cat) => onShareToFollowers('course_category', cat) : undefined}
           />
           </>
+        )}
+        </div>
         )}
       </div>
     );
@@ -3229,6 +3237,11 @@ export default function App() {
   };
   const [giftOpen, setGiftOpen] = useState(false);
   const [learningTasksOpen, setLearningTasksOpen] = useState(false);
+  useEffect(() => {
+    const openProgram = () => setTab('kurslar');
+    window.addEventListener('upcourse:open-program', openProgram);
+    return () => window.removeEventListener('upcourse:open-program', openProgram);
+  }, []);
   const [learningBadgeEligible, setLearningBadgeEligible] = useState(() => {
     try { return localStorage.getItem(LEARNING_BADGE_ELIGIBLE_KEY) === 'true'; } catch { return false; }
   });
@@ -4879,7 +4892,7 @@ export default function App() {
               {viewingUsername && (
                 <Suspense fallback={<SectionLoading label="Profil yuklanmoqda…" compact />}><DeferredPublicProfileView username={viewingUsername} courses={courses} tests={tests} onBack={nav.back} onOpenItem={openFromProfile} onOpenProfile={openSearchProfile} onOpenChat={openCommunityDirect} session={session} /></Suspense>
               )}
-              {!viewingUsername && tab === 'kurslar' && <CoursesView pausedTests={pausedTests} onResumePausedTest={resumePausedTest} onPausedTestVisibilityChange={setPausedTestHomeVisibility} onOpenTasks={() => setLearningTasksOpen(true)} learningTaskComplete={learningTaskComplete} isLoading={loading && !skipMainLoadingGate} courses={courses} categories={categories} updateCourse={updateCourse} deleteCourse={deleteCourse} renameCategory={renameCategory} deleteCategory={deleteCategory} onGoToCommunity={goToCommunity} onReadingChange={handleReadingChange} isAdmin={isAdmin} session={session} onShareToFollowers={shareResourceToChat} onRequireAccount={() => setTab('profil')} initialOpenId={openRequest?.type === 'course' ? openRequest.id : (initialDeepLink?.type === 'course' ? initialDeepLink.value : (initialPosition.kurslar?.openId || null))} initialCategoryId={openRequest?.type === 'courseCategory' ? openRequest.id : initialDeepLink?.type === 'courseCategory' ? initialDeepLink.value : initialDeepLink ? null : (initialPosition.kurslar?.categoryId || null)} ensureCourseContent={ensureCourseContent} onOpenTest={(id) => openSearchItem('test', id)} />}
+              {!viewingUsername && tab === 'kurslar' && <CoursesView profile={profile} pausedTests={pausedTests} onResumePausedTest={resumePausedTest} onPausedTestVisibilityChange={setPausedTestHomeVisibility} onOpenTasks={() => setLearningTasksOpen(true)} learningTaskComplete={learningTaskComplete} isLoading={loading && !skipMainLoadingGate} courses={courses} categories={categories} updateCourse={updateCourse} deleteCourse={deleteCourse} renameCategory={renameCategory} deleteCategory={deleteCategory} onGoToCommunity={goToCommunity} onReadingChange={handleReadingChange} isAdmin={isAdmin} session={session} onShareToFollowers={shareResourceToChat} onRequireAccount={() => setTab('profil')} initialOpenId={openRequest?.type === 'course' ? openRequest.id : (initialDeepLink?.type === 'course' ? initialDeepLink.value : (initialPosition.kurslar?.openId || null))} initialCategoryId={openRequest?.type === 'courseCategory' ? openRequest.id : initialDeepLink?.type === 'courseCategory' ? initialDeepLink.value : initialDeepLink ? null : (initialPosition.kurslar?.categoryId || null)} ensureCourseContent={ensureCourseContent} onOpenTest={(id) => openSearchItem('test', id)} />}
               {!viewingUsername && tab === 'testlar' && (initialDeepLink?.type === 'test' && sharedTestEntryActive && !session?.user?.id ? (
                 authLoading ? <SectionLoading label="Akkaunt tekshirilmoqda…" compact /> : <TestAccountPrompt
                   busy={testAuthBusy}
