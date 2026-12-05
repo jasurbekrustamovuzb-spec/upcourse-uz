@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, Flame, Heart, Info, ListChecks, Music2, Settings, VolumeX, X } from 'lucide-react';
 import { createReelsAudio, moodForQuestion } from './reelsAudio.js';
 import Scene, { SCENE_CSS, SCENE_COUNT } from './ReelsScenes.jsx';
+import { REELS_VIDEOS } from './reelsCatalog.js';
 
 /* Reels rejimi: butun ekranli, vertikal "tasma" ko'rinishidagi test oynasi.
    Faqat viewMode === 'reels' bo'lganda yuklanadi va ishlaydi. */
@@ -57,6 +58,7 @@ function backgroundFor(question, index) {
   return {
     gradient: `linear-gradient(160deg, ${a}, ${b})`,
     themeIdx: index % SCENE_COUNT,
+    video: REELS_VIDEOS[index % REELS_VIDEOS.length],
     seed: h % 997,
     prompt: PROMPTS[(index * 7 + (h % 3)) % PROMPTS.length],
     accent: b,
@@ -68,7 +70,21 @@ function dataSaverOn() {
   try { return Boolean(navigator.connection?.saveData); } catch { return false; }
 }
 
-function ReelBg({ gradient, photo, wantPhoto, delay, themeIdx, scene, live }) {
+function VideoLayer({ src, live, near }) {
+  const ref = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [bad, setBad] = useState(false);
+  // Faqat ko'rinib turgan slayd o'ynaydi; qolganlari to'xtab turadi (batareya va internet tejaladi).
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || bad) return;
+    if (live) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause();
+  }, [live, bad, ready]);
+  if (bad) return null;
+  return <video ref={ref} src={src} muted loop playsInline disablePictureInPicture tabIndex={-1} aria-hidden="true" preload={live || near ? 'auto' : 'none'} onCanPlay={() => setReady(true)} onError={() => setBad(true)} className="absolute inset-0 h-full w-full" style={{ objectFit: 'cover', opacity: ready ? 1 : 0, transition: 'opacity .5s ease-out' }} />;
+}
+
+function ReelBg({ gradient, photo, wantPhoto, delay, themeIdx, scene, live, videoSrc, near }) {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!wantPhoto || !photo || loaded) return undefined;
@@ -86,6 +102,8 @@ function ReelBg({ gradient, photo, wantPhoto, delay, themeIdx, scene, live }) {
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden" style={{ background: gradient, '--run': live ? 'running' : 'paused' }}>
       {/* Jonli fon: har bir savolda boshqa mavzu (dengiz tubi, koinot, hayvonlar, shahar, Formula 1, parashyut...) — SVG, rasm yuklanmaydi */}
       {scene && <Scene theme={themeIdx} />}
+      {/* Haqiqiy video (bo'lsa) sahna ustidan yumshoq paydo bo'ladi; fayl topilmasa sahna qoladi */}
+      {videoSrc && <VideoLayer src={videoSrc} live={live} near={near} />}
       {wantPhoto && loaded && <div className="reels-photo absolute inset-0" style={{ backgroundImage: `url(${photo})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
       <div className="absolute inset-0" style={{ background: scene ? 'linear-gradient(180deg,rgba(0,0,0,.4) 0%,rgba(0,0,0,.08) 34%,rgba(0,0,0,.14) 52%,rgba(0,0,0,.62) 100%)' : 'linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.24) 36%,rgba(0,0,0,.7) 100%)' }} />
     </div>
@@ -115,7 +133,7 @@ function Rail({ vertical, saved, music, hasDescription, cbRef }) {
   );
 }
 
-const Slide = memo(function Slide({ question, i, role, answer, showResult, scene, photoAllowed, fontScale, correctAnim, wrongAnim, finished, saved, music, hasDescription, streak, cbRef }) {
+const Slide = memo(function Slide({ question, i, role, answer, showResult, scene, videoOn, photoAllowed, fontScale, correctAnim, wrongAnim, finished, saved, music, hasDescription, streak, cbRef }) {
   const bg = backgroundFor(question, i);
   const optSize = Math.max(13, Math.round(16 * fontScale / 0.85));
   const live = role === 0;
@@ -136,7 +154,7 @@ const Slide = memo(function Slide({ question, i, role, answer, showResult, scene
   const badge = <span className="mr-2 inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-lg px-1.5 align-middle text-[13px] font-bold" style={{ background: 'rgba(255,255,255,.22)', color: '#fff', fontSize: 13, lineHeight: 1, textShadow: 'none' }} aria-label={`Savol ${i + 1}`}>{i + 1}</span>;
   return (
     <section aria-hidden={!live} className="absolute inset-0 flex flex-col" style={{ transform: `translate3d(0,${role * 100}%,0)`, pointerEvents: live ? 'auto' : 'none' }}>
-      <ReelBg gradient={bg.gradient} photo={bg.photo} wantPhoto={photoAllowed} scene={scene} themeIdx={bg.themeIdx} live={live} delay={live ? 0 : 700} />
+      <ReelBg gradient={bg.gradient} photo={bg.photo} wantPhoto={photoAllowed} scene={scene} themeIdx={bg.themeIdx} live={live} delay={live ? 0 : 700} videoSrc={videoOn ? bg.video : null} near={role === 1} />
       {boom && <div aria-hidden="true" className="pointer-events-none absolute left-1/2 z-20" style={{ top: '58%' }}>
         {Array.from({ length: 24 }, (_, k) => (
           <i key={k} className="reels-confetti" style={{ background: CONFETTI_COLORS[k % CONFETTI_COLORS.length], '--dx': `${Math.round((rnd(k + 1) - 0.5) * 340)}px`, '--dy': `${-Math.round(140 + rnd(k + 40) * 260)}px`, '--rot': `${Math.round((rnd(k + 80) - 0.5) * 900)}deg`, animationDelay: `${Math.round(rnd(k + 120) * 90)}ms` }} />
@@ -474,7 +492,7 @@ ${SCENE_CSS}
           {[-1, 0, 1].map((role) => {
             const q = questions[index + role];
             if (!q) return null;
-            return <Slide key={q.id} question={q} i={index + role} role={role} answer={answers[q.id]} showResult={immediate && q.type !== 'open' && !!revealed[q.id]} scene={reelsPrefs.bg !== 'gradient'} photoAllowed={photoAllowed} fontScale={fontScale} correctAnim={playerPrefs.correctAnimation} wrongAnim={playerPrefs.wrongAnimation} finished={finished} saved={saved.includes(q.id)} music={!!reelsPrefs.music} hasDescription={hasDescription} streak={role === 0 ? streak : 0} cbRef={cbRef} />;
+            return <Slide key={q.id} question={q} i={index + role} role={role} answer={answers[q.id]} showResult={immediate && q.type !== 'open' && !!revealed[q.id]} scene={reelsPrefs.bg === 'scene'} videoOn={reelsPrefs.bg === 'video' && !dataSaverOn()} photoAllowed={photoAllowed} fontScale={fontScale} correctAnim={playerPrefs.correctAnimation} wrongAnim={playerPrefs.wrongAnimation} finished={finished} saved={saved.includes(q.id)} music={!!reelsPrefs.music} hasDescription={hasDescription} streak={role === 0 ? streak : 0} cbRef={cbRef} />;
           })}
         </div>
 

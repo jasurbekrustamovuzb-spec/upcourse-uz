@@ -31,3 +31,17 @@ export const REELS_TRACKS = [
 
 export const MUSIC_OPTIONS = [...SYNTH_MOODS, ...REELS_TRACKS.map(({ id, label }) => ({ id, label }))];
 export const DEFAULT_TRACK = 'hype';
+
+// Haqiqiy VIDEO fonlar (Reels rejimi). Fayllarni public/videos/ papkasiga qo'ying.
+// Savol raqamiga qarab navbat bilan almashadi. Fayl yo'q bo'lsa, o'sha o'rinda chizilgan sahna ko'rsatiladi.
+// Tavsiya: vertikal (9:16), 720x1280, 5-10 soniya (aylanuvchi loop), ovozsiz, H.264 .mp4, 2-5 MB.
+export const REELS_VIDEOS = [
+  '/videos/ocean.mp4',    // dengiz tubi
+  '/videos/space.mp4',    // koinot, galaktika
+  '/videos/animals.mp4',  // hayvonlar olami
+  '/videos/city.mp4',     // tungi shahar
+  '/videos/f1.mp4',       // Formula 1
+  '/videos/skydive.mp4',  // parashyut
+  '/videos/balloons.mp4', // havo sharlari / tog'lar
+  '/videos/aurora.mp4',   // shimol nuri
+];
