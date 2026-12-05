@@ -492,7 +492,7 @@ ${SCENE_CSS}
           {[-1, 0, 1].map((role) => {
             const q = questions[index + role];
             if (!q) return null;
-            return <Slide key={q.id} question={q} i={index + role} role={role} answer={answers[q.id]} showResult={immediate && q.type !== 'open' && !!revealed[q.id]} scene={reelsPrefs.bg === 'scene'} videoOn={reelsPrefs.bg === 'video' && !dataSaverOn()} photoAllowed={photoAllowed} fontScale={fontScale} correctAnim={playerPrefs.correctAnimation} wrongAnim={playerPrefs.wrongAnimation} finished={finished} saved={saved.includes(q.id)} music={!!reelsPrefs.music} hasDescription={hasDescription} streak={role === 0 ? streak : 0} cbRef={cbRef} />;
+            return <Slide key={q.id} question={q} i={index + role} role={role} answer={answers[q.id]} showResult={immediate && q.type !== 'open' && !!revealed[q.id]} scene={reelsPrefs.bg === 'scene' || reelsPrefs.bg === 'video'} videoOn={reelsPrefs.bg === 'video' && !dataSaverOn()} photoAllowed={photoAllowed} fontScale={fontScale} correctAnim={playerPrefs.correctAnimation} wrongAnim={playerPrefs.wrongAnimation} finished={finished} saved={saved.includes(q.id)} music={!!reelsPrefs.music} hasDescription={hasDescription} streak={role === 0 ? streak : 0} cbRef={cbRef} />;
           })}
         </div>
 
