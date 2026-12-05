@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, Flame, Heart, Info, ListChecks, Music2, Settings, VolumeX, X } from 'lucide-react';
 import { createReelsAudio, moodForQuestion } from './reelsAudio.js';
+import Scene, { SCENE_CSS, SCENE_COUNT } from './ReelsScenes.jsx';
 
 /* Reels rejimi: butun ekranli, vertikal "tasma" ko'rinishidagi test oynasi.
    Faqat viewMode === 'reels' bo'lganda yuklanadi va ishlaydi. */
@@ -44,11 +45,6 @@ const PROMPTS = [
   'Eng qiyin savol hali oldinda — tayyormisan?',
 ];
 
-// Har bir mavzu rangi uchun "suzib yuruvchi" belgilar (jonli fon).
-const SCENE_EMOJIS = [
-  ['📚', '💡', '✨', '🧠'], ['🚀', '🌟', '🛰️', '✨'], ['🎯', '🔥', '💪', '⚡'], ['🌱', '📈', '🍀', '💚'],
-  ['🏆', '🥇', '⭐', '👑'], ['🧠', '💡', '🔍', '📖'], ['🎓', '📝', '✏️', '🧩'], ['🧭', '💎', '🌊', '✨'],
-];
 const CONFETTI_COLORS = ['#ffd23f', '#ff5d8f', '#4cc9f0', '#7ae582', '#ffffff', '#ff9f1c'];
 const rnd = (k) => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
 
@@ -60,7 +56,7 @@ function backgroundFor(question, index) {
   const [a, b] = PALETTES[theme];
   return {
     gradient: `linear-gradient(160deg, ${a}, ${b})`,
-    emojis: SCENE_EMOJIS[theme],
+    themeIdx: index % SCENE_COUNT,
     seed: h % 997,
     prompt: PROMPTS[(index * 7 + (h % 3)) % PROMPTS.length],
     accent: b,
@@ -72,7 +68,7 @@ function dataSaverOn() {
   try { return Boolean(navigator.connection?.saveData); } catch { return false; }
 }
 
-function ReelBg({ gradient, photo, wantPhoto, delay, emojis, seed, accent, scene, live }) {
+function ReelBg({ gradient, photo, wantPhoto, delay, themeIdx, scene, live }) {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!wantPhoto || !photo || loaded) return undefined;
@@ -88,16 +84,10 @@ function ReelBg({ gradient, photo, wantPhoto, delay, emojis, seed, accent, scene
   }, [wantPhoto, photo, loaded, delay]);
   return (
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden" style={{ background: gradient, '--run': live ? 'running' : 'paused' }}>
-      {scene && <>
-        {/* Jonli fon: sekin siljuvchi yorug' dog'lar + pastdan tepaga suzuvchi belgilar (faqat transform/opacity — yengil) */}
-        <div className="reels-blob" style={{ width: '120%', left: '-35%', top: '-18%', background: 'radial-gradient(circle, rgba(255,255,255,.24), rgba(255,255,255,0) 68%)', animationDuration: '14s' }} />
-        <div className="reels-blob" style={{ width: '95%', right: '-40%', bottom: '2%', background: `radial-gradient(circle, ${accent}, rgba(255,255,255,0) 70%)`, opacity: .6, animationDuration: '18s', animationDirection: 'alternate-reverse' }} />
-        {Array.from({ length: 7 }, (_, k) => (
-          <span key={k} className="reels-float" style={{ left: `${4 + Math.floor(rnd(seed + k * 3) * 84)}%`, fontSize: 20 + Math.floor(rnd(seed + k * 7) * 24), animationDuration: `${9 + Math.floor(rnd(seed + k) * 8)}s`, animationDelay: `-${Math.floor(rnd(seed + k * 5) * 12)}s`, '--dx': `${Math.floor((rnd(seed + k * 11) - 0.5) * 90)}px` }}>{emojis[k % emojis.length]}</span>
-        ))}
-      </>}
+      {/* Jonli fon: har bir savolda boshqa mavzu (dengiz tubi, koinot, hayvonlar, shahar, Formula 1, parashyut...) — SVG, rasm yuklanmaydi */}
+      {scene && <Scene theme={themeIdx} />}
       {wantPhoto && loaded && <div className="reels-photo absolute inset-0" style={{ backgroundImage: `url(${photo})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.24) 36%,rgba(0,0,0,.7) 100%)' }} />
+      <div className="absolute inset-0" style={{ background: scene ? 'linear-gradient(180deg,rgba(0,0,0,.4) 0%,rgba(0,0,0,.08) 34%,rgba(0,0,0,.14) 52%,rgba(0,0,0,.62) 100%)' : 'linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.24) 36%,rgba(0,0,0,.7) 100%)' }} />
     </div>
   );
 }
@@ -105,9 +95,9 @@ function ReelBg({ gradient, photo, wantPhoto, delay, emojis, seed, accent, scene
 const glass = { background: 'rgba(0,0,0,.42)', border: '1px solid rgba(255,255,255,.2)', color: '#fff' };
 
 function qSizeFor(text, fontScale) {
-  const base = Math.round(24 * fontScale / 0.85);
+  const base = Math.round(28 * fontScale / 0.85);
   const len = String(text || '').length;
-  const factor = len > 220 ? 0.72 : len > 140 ? 0.82 : len > 80 ? 0.92 : 1;
+  const factor = len > 260 ? 0.62 : len > 180 ? 0.7 : len > 120 ? 0.8 : len > 70 ? 0.9 : 1;
   return Math.max(15, Math.round(base * factor));
 }
 
@@ -146,7 +136,7 @@ const Slide = memo(function Slide({ question, i, role, answer, showResult, scene
   const badge = <span className="mr-2 inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-lg px-1.5 align-middle text-[13px] font-bold" style={{ background: 'rgba(255,255,255,.22)', color: '#fff', fontSize: 13, lineHeight: 1, textShadow: 'none' }} aria-label={`Savol ${i + 1}`}>{i + 1}</span>;
   return (
     <section aria-hidden={!live} className="absolute inset-0 flex flex-col" style={{ transform: `translate3d(0,${role * 100}%,0)`, pointerEvents: live ? 'auto' : 'none' }}>
-      <ReelBg gradient={bg.gradient} photo={bg.photo} wantPhoto={photoAllowed} scene={scene} emojis={bg.emojis} seed={bg.seed} accent={bg.accent} live={live} delay={live ? 0 : 700} />
+      <ReelBg gradient={bg.gradient} photo={bg.photo} wantPhoto={photoAllowed} scene={scene} themeIdx={bg.themeIdx} live={live} delay={live ? 0 : 700} />
       {boom && <div aria-hidden="true" className="pointer-events-none absolute left-1/2 z-20" style={{ top: '58%' }}>
         {Array.from({ length: 24 }, (_, k) => (
           <i key={k} className="reels-confetti" style={{ background: CONFETTI_COLORS[k % CONFETTI_COLORS.length], '--dx': `${Math.round((rnd(k + 1) - 0.5) * 340)}px`, '--dy': `${-Math.round(140 + rnd(k + 40) * 260)}px`, '--rot': `${Math.round((rnd(k + 80) - 0.5) * 900)}deg`, animationDelay: `${Math.round(rnd(k + 120) * 90)}ms` }} />
@@ -156,19 +146,20 @@ const Slide = memo(function Slide({ question, i, role, answer, showResult, scene
         {isMcq ? (
           <>
             <div className="relative flex min-h-0 flex-1 flex-col">
-              {/* Yuqori bo'sh joy: o'ylantiruvchi savol (savol uzun bo'lsa o'zi qisqarib yo'qoladi) */}
-              <div aria-hidden="true" className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-8 text-center">
-                <div className="flex flex-col items-center gap-2.5">
-                  <span className="rounded-full px-3 py-1 text-[11px] font-bold tracking-wide" style={{ background: 'rgba(255,255,255,.16)', border: '1px solid rgba(255,255,255,.22)', color: '#fff' }}>{streak >= 3 ? `🔥 ${streak} ta seriya` : '🤔 O‘ylab ko‘r'}</span>
-                  <p className="font-bold leading-snug" style={{ color: '#fff', fontSize: 22, textShadow: '0 2px 16px rgba(0,0,0,.55)' }}>{prompt}</p>
+              {/* Savol ekranning o'rtasida, katta va markazda. Ustida qisqa o'ylantiruvchi savol (kichik yozuv). */}
+              <div data-reels-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+                <div className="flex min-h-full flex-col items-center justify-center py-3 text-center">
+                  <div className="w-full rounded-3xl px-4 py-4" style={{ background: 'rgba(8,8,24,.46)', border: '1px solid rgba(255,255,255,.14)', boxShadow: '0 8px 32px rgba(0,0,0,.28)' }}>
+                    <div aria-hidden="true" className="mb-2.5 flex flex-col items-center gap-1.5">
+                      <span className="rounded-full px-3 py-0.5 text-[11px] font-bold tracking-wide" style={{ background: 'rgba(255,255,255,.18)', color: '#fff' }}>{streak >= 3 ? `${streak} ta seriya` : 'O‘ylab ko‘r'}</span>
+                      <p className="text-[13px] font-medium leading-snug" style={{ color: 'rgba(255,255,255,.82)' }}>{prompt}</p>
+                    </div>
+                    {!question.pdfSourceImageOnly ? <h2 id={live ? `reels-q-${i}` : undefined} className="font-bold leading-snug" style={{ color: '#fff', fontSize: qSizeFor(question.text, fontScale), textShadow: '0 2px 14px rgba(0,0,0,.5)' }}>{badge}{question.text}</h2> : <div>{badge}</div>}
+                    {renderMedia && <div className="mt-3">{renderMedia(question)}</div>}
+                  </div>
                 </div>
               </div>
-              {/* Savol: variantlar tepasida, chap tomonda (Shorts'dagi izoh kabi) */}
-              <div data-reels-scroll className="shrink-0 overflow-y-auto overscroll-contain" style={{ maxHeight: '100%', paddingLeft: 16, paddingRight: 68, paddingBottom: 12 }}>
-                {!question.pdfSourceImageOnly ? <h2 id={live ? `reels-q-${i}` : undefined} className="font-semibold leading-snug" style={{ color: '#fff', fontSize: qSizeFor(question.text, fontScale), textShadow: '0 2px 14px rgba(0,0,0,.55)' }}>{badge}{question.text}</h2> : <div>{badge}</div>}
-                {renderMedia && <div className="mt-3">{renderMedia(question)}</div>}
-              </div>
-              <Rail vertical saved={saved} music={music} hasDescription={hasDescription} cbRef={cbRef} />
+              <Rail saved={saved} music={music} hasDescription={hasDescription} cbRef={cbRef} />
             </div>
             <div data-reels-scroll data-reels-options role="group" aria-label="Javob variantlari" className="shrink-0 space-y-2 overflow-y-auto overscroll-contain px-3.5 pt-1" style={{ maxHeight: '52%', paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
               {question.options.map((option, optionIndex) => {
@@ -179,7 +170,7 @@ const Slide = memo(function Slide({ question, i, role, answer, showResult, scene
                 const state = correct ? 'correct' : wrong ? 'wrong' : selected ? 'selected' : 'idle';
                 const light = question.optionsAreMath && state === 'idle';
                 const palette = {
-                  idle: { background: light ? 'rgba(255,255,255,.93)' : 'rgba(10,10,20,.45)', border: 'rgba(255,255,255,.3)' },
+                  idle: { background: light ? 'rgba(255,255,255,.93)' : 'rgba(10,10,24,.62)', border: 'rgba(255,255,255,.3)' },
                   selected: { background: 'rgba(255,255,255,.34)', border: '#fff' },
                   correct: { background: 'rgba(30,170,100,.95)', border: '#b7f5d2' },
                   wrong: { background: 'rgba(214,66,66,.95)', border: '#ffc9c9' },
@@ -265,7 +256,12 @@ export default function ReelsStage({
   // qaytib kelganda (musiqa yoqiq bo'lsa) davom etadi.
   useEffect(() => {
     const silence = () => audioRef.current?.halt();
-    const wake = () => { if (!document.hidden && propsRef.current.reelsPrefs.music) audioRef.current?.start(); };
+    const wake = () => {
+      if (document.hidden || !propsRef.current.reelsPrefs.music) return;
+      audioRef.current?.start();
+      // Ba'zi brauzerlar qaytganda birinchi bosishgacha ovozni to'xtatib turadi.
+      window.addEventListener('pointerdown', () => { if (!document.hidden && propsRef.current.reelsPrefs.music) audioRef.current?.start(); }, { once: true });
+    };
     const onVisibility = () => (document.hidden ? silence() : wake());
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', silence);
@@ -459,6 +455,7 @@ export default function ReelsStage({
   return (
     <div className="absolute inset-0 flex justify-center bg-black">
       <style>{`
+${SCENE_CSS}
 @keyframes reels-photo-in{from{opacity:0}to{opacity:1}}
 @media (max-height:690px){.reels-rail-extra{display:none}}
 @keyframes reels-heart{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-120%) scale(1)}}

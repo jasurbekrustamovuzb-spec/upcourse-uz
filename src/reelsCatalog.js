@@ -12,11 +12,17 @@
 //    foydalanishga ruxsat etilgan "royalty-free") treklarni qo'ying. Instagram/TikTok'dagi
 //    mashhur qo'shiqlarni shunchaki yuklab qo'yish mualliflik huquqini buzadi.
 export const SYNTH_MOODS = [
-  { id: 'phonk', label: 'Phonk' },
   { id: 'hype', label: 'Hype' },
+  { id: 'lofi', label: 'Lo-fi' },
+  { id: 'phonk', label: 'Phonk' },
+  { id: 'dembow', label: 'Dembow' },
+  { id: 'wave', label: 'Synthwave' },
   { id: 'trap', label: 'Trap' },
   { id: 'afro', label: 'Afro' },
-  { id: 'lofi', label: 'Lo-fi' },
+  { id: 'game', label: '8-bit' },
+  { id: 'sharq', label: 'Sharq' },
+  { id: 'jersey', label: 'Jersey' },
+  { id: 'funk', label: 'Funk' },
 ];
 
 export const REELS_TRACKS = [

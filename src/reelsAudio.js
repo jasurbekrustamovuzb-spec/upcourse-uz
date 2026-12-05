@@ -64,6 +64,78 @@ const MOODS = {
       hook: [[76, N, N, 74, N, 72, N, N, 74, N, 76, N, N, 72, N, 69]],
     },
   },
+  // Dembow / reggaeton: klassik "boom-ch-boom-chick" ritmi + gitara-pluck arpeggio
+  dembow: {
+    bpm: 96, tone: 14000, reverb: 0.12, kickKind: 'punch',
+    chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], pad: 0.02,
+    kick: 'x...x...x...x...', snare: '...x..x....x..x.', clap: '', hat: 'x.x.x.x.x.x.x.x.', open: '', shaker: 'xxxxxxxxxxxxxxxx', rim: '',
+    bass: { type: 'sub', roots: [45, 41, 48, 43], hits: 'x..x..x.x..x..x.' },
+    lead: { inst: 'pluck', vel: 1.1, hold: 2, shift: 12, arp: [0, N, 1, N, 2, N, 1, N, 0, N, 1, N, 3, N, 2, N] },
+  },
+  // Jersey club: tez "tepkili" zarblar + qo'ng'iroq chop
+  jersey: {
+    bpm: 140, tone: 14000, reverb: 0.1, kickKind: 'punch',
+    chords: [[62, 65, 69], [58, 62, 65], [65, 69, 72], [60, 64, 67]], pad: 0.02,
+    kick: 'x..x..x.x..x..x.', snare: '', clap: '....x.......x..o', hat: 'o.o.o.o.o.o.o.xx', open: '..x.......x.....', shaker: '', rim: '',
+    bass: { type: 'sub', roots: [38, 34, 41, 36], hits: 'x..x..x.x..x..x.' },
+    lead: {
+      inst: 'bell', vel: 1, hold: 1.2,
+      hook: [
+        [74, N, 77, N, 81, N, N, 77, N, 74, N, N, 77, N, 74, N],
+        [74, N, 77, N, 81, N, N, 77, N, 74, N, N, 70, N, 74, N],
+        [77, N, 81, N, 84, N, N, 81, N, 77, N, N, 81, N, 77, N],
+        [76, N, 79, N, 83, N, N, 79, N, 76, N, N, 79, N, 76, N],
+      ],
+    },
+  },
+  // Synthwave: retro 80-yillar, tez saw arpeggio + baraban
+  wave: {
+    bpm: 104, tone: 12000, reverb: 0.28, kickKind: 'punch',
+    chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], pad: 0.05,
+    kick: 'x...x...x...x...', snare: '....X.......X...', clap: '', hat: 'x.x.x.x.x.x.x.x.', open: '', shaker: '', rim: '',
+    bass: { type: 'sub', roots: [45, 41, 36, 43], hits: 'x.xxx.xxx.xxx.xx' },
+    lead: { inst: 'saw', vel: 0.9, hold: 1.1, shift: 12, arp: [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 1, 2, 1] },
+  },
+  // 8-bit / o'yin musiqasi: chiptune
+  game: {
+    bpm: 150, tone: 12000, reverb: 0.04, kickKind: 'soft',
+    chords: [[60, 64, 67], [62, 65, 69], [65, 69, 72], [67, 71, 74]], pad: 0.012,
+    kick: 'x.......x.......', snare: '....X.......X...', clap: '', hat: 'xxxxxxxxxxxxxxxx', open: '', shaker: '', rim: '',
+    bass: { type: 'sub', roots: [48, 50, 53, 55], hits: 'x.x.x.x.x.x.x.x.' },
+    lead: {
+      inst: 'chip', vel: 1, hold: 1.6,
+      hook: [
+        [72, N, 76, N, 79, N, 76, N, 72, N, 76, N, 79, N, 81, 79],
+        [74, N, 77, N, 81, N, 77, N, 74, N, 77, N, 81, N, 79, 77],
+        [77, N, 81, N, 84, N, 81, N, 77, N, 81, N, 84, N, 86, 84],
+        [79, N, 83, N, 86, N, 83, N, 79, N, 83, N, 86, N, 83, 79],
+      ],
+    },
+  },
+  // Sharq trap: sharqona (frigiy-dominant) ud melodiyasi + trap zarblari
+  sharq: {
+    bpm: 132, tone: 14000, reverb: 0.2, kickKind: 'deep',
+    chords: [[57, 61, 64], [57, 61, 64], [58, 62, 65], [57, 61, 64]], pad: 0.03,
+    kick: 'X.......o.x.....', snare: '', clap: '........X.......', hat: 'x.x.x.x.x.x.xxxx', open: '', shaker: '', rim: 'o..x..o...x..o..',
+    bass: { type: '808', roots: [33, 33, 34, 33], hits: 'x.......o.x.....' },
+    lead: {
+      inst: 'oud', vel: 1.1, hold: 2,
+      hook: [
+        [69, N, 70, N, 73, N, 70, N, 69, N, N, N, 70, N, 69, N],
+        [74, N, 73, N, 70, N, 73, N, 74, N, N, N, 77, N, 76, N],
+        [69, N, 70, N, 73, N, 70, N, 69, N, N, N, 70, N, 69, N],
+        [77, N, 76, N, 74, N, 73, N, 70, N, 73, N, 69, N, N, N],
+      ],
+    },
+  },
+  // Brazil funk (baile): tamborzao ritmi + qisqa stab
+  funk: {
+    bpm: 130, tone: 14000, reverb: 0.1, kickKind: 'deep',
+    chords: [[62, 65, 69], [58, 62, 65], [60, 64, 67], [57, 60, 64]], pad: 0.02,
+    kick: 'x..x..x.x..x..x.', snare: '', clap: '....x.......x...', hat: 'x.x.x.x.x.x.x.xx', open: '', shaker: '', rim: 'x..x..x.x..x..x.',
+    bass: { type: '808', roots: [38, 34, 36, 33], hits: 'x..x..x.x..x..x.' },
+    lead: { inst: 'saw', vel: 0.85, hold: 0.9, shift: 12, arp: [0, N, N, 1, N, N, 2, N, 0, N, N, 1, N, N, 3, N] },
+  },
   // Lo-fi: sokin variant (diqqat to'plash uchun)
   lofi: {
     bpm: 76, swing: 0.12, tone: 3200, reverb: 0.3, kickKind: 'soft',
@@ -117,7 +189,7 @@ export function createReelsAudio() {
     if (ctx) return true;
     const AudioCtx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
     if (!AudioCtx) return false;
-    ctx = new AudioCtx();
+    try { ctx = new AudioCtx({ latencyHint: 'playback' }); } catch { ctx = new AudioCtx(); }
     // bus -> kompressor -> limiter -> master(ovoz balandligi) -> ton filtri -> chiqish
     bus = ctx.createGain();
     const comp = ctx.createDynamicsCompressor();
@@ -130,7 +202,7 @@ export function createReelsAudio() {
     tone.type = 'lowpass';
     tone.frequency.value = 14000;
     const reverb = ctx.createConvolver();
-    reverb.buffer = makeImpulse(1.6, 2.8);
+    reverb.buffer = makeImpulse(1.1, 2.8);
     wet = ctx.createGain();
     wet.gain.value = 0.14;
     bus.connect(comp);
@@ -287,6 +359,35 @@ export function createReelsAudio() {
     },
     bell: (f, t, d, v = 1) => { osc('sine', f, t, d * 1.6, 0.2 * v, 0.004); osc('sine', f * 2.76, t, d * 0.8, 0.07 * v, 0.003); osc('sine', f * 5.4, t, d * 0.3, 0.03 * v, 0.003); },
     marimba: (f, t, d, v = 1) => { osc('sine', f, t, d * 0.55, 0.26 * v, 0.003); osc('sine', f * 4, t, 0.08, 0.08 * v, 0.002); },
+    pluck: (f, t, d, v = 1) => {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(3800, t);
+      lp.frequency.exponentialRampToValueAtTime(700, t + 0.3);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.2 * v, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp);
+      const o2 = ctx.createOscillator(); o2.type = 'square'; o2.frequency.value = f * 2; o2.detune.value = 5; o2.connect(lp);
+      lp.connect(g); g.connect(bus);
+      o.start(t); o.stop(t + 0.42); o2.start(t); o2.stop(t + 0.42);
+    },
+    chip: (f, t, d, v = 1) => { osc('square', f, t, d * 0.8, 0.075 * v, 0.002); osc('square', f * 2.003, t, d * 0.5, 0.03 * v, 0.002); },
+    oud: (f, t, d, v = 1) => {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 2;
+      lp.frequency.setValueAtTime(3000, t);
+      lp.frequency.exponentialRampToValueAtTime(500, t + 0.28);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.24 * v, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      [-6, 6].forEach((c) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(lp); o.start(t); o.stop(t + 0.55); });
+      lp.connect(g); g.connect(bus);
+      osc('triangle', f / 2, t, 0.3, 0.1 * v, 0.004);
+    },
     epiano: (f, t, d, v = 1) => { osc('sine', f, t, d * 1.1, 0.12 * v, 0.008); osc('sine', f * 4, t, 0.18, 0.035 * v, 0.003); osc('triangle', f, t, d * 0.8, 0.04 * v, 0.01, undefined, 7); },
   };
 
@@ -363,8 +464,32 @@ export function createReelsAudio() {
     schedule();
   }
 
+  // Ovozni to'satdan emas, juda qisqa fade bilan o'chiradi, so'ng kontekstni yopadi.
+  function silence() {
+    playing = false;
+    pending = null;
+    window.clearInterval(timer);
+    timer = null;
+    el?.pause();
+    if (!ctx) return;
+    const old = ctx;
+    const oldMaster = master;
+    ctx = null;
+    try {
+      const now = old.currentTime;
+      oldMaster.gain.cancelScheduledValues(now);
+      oldMaster.gain.setValueAtTime(oldMaster.gain.value, now);
+      oldMaster.gain.linearRampToValueAtTime(0, now + 0.025);
+      sfxGain?.gain.cancelScheduledValues(now);
+      sfxGain?.gain.setValueAtTime(0, now);
+    } catch {}
+    window.setTimeout(() => { try { oldMaster.disconnect(); } catch {} try { old.close(); } catch {} }, 90);
+  }
+
   return {
     start() {
+      // Fonda (ekran o'chiq / boshqa vkladka) musiqa hech qachon boshlanmaydi.
+      if (typeof document !== 'undefined' && document.hidden) return false;
       if (!ensure()) return false;
       ctx.resume?.();
       playing = true;
@@ -372,30 +497,11 @@ export function createReelsAudio() {
       else { el?.pause(); runSynth(); }
       return true;
     },
-    stop() {
-      el?.pause();
-      if (!ctx || !playing) return;
-      playing = false;
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
-      master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.4);
-      window.clearInterval(timer);
-      timer = null;
-      window.setTimeout(() => { if (!playing) { ctx?.suspend?.(); } }, 500);
-    },
-    // Ilova fonga o'tganda yoki ekran o'chganda: ovoz zudlik bilan o'chadi va audio muzlaydi.
-    halt() {
-      playing = false;
-      window.clearInterval(timer);
-      timer = null;
-      el?.pause();
-      if (!ctx) return;
-      try {
-        master.gain.cancelScheduledValues(ctx.currentTime);
-        master.gain.setValueAtTime(0, ctx.currentTime);
-        ctx.suspend?.();
-      } catch {}
-    },
+    stop() { el?.pause(); if (playing) silence(); },
+    // Ilova fonga o'tganda, yopilganda yoki ekran o'chganda: ovoz juda tez (~25 ms) yumshoq so'nadi,
+    // keyin butun audio kontekst yopiladi. Oldindan rejalashtirilgan notalar ham yo'qoladi,
+    // shuning uchun qaytganda eski "shag'illash" bo'lmaydi; start() yangisini toza ochadi.
+    halt() { silence(); },
     setVolume(value) {
       volume = Math.max(0, Math.min(1, value));
       if (el) el.volume = Math.min(1, volume * 1.5);
@@ -425,12 +531,8 @@ export function createReelsAudio() {
       }
     },
     dispose() {
-      window.clearInterval(timer);
-      timer = null;
-      playing = false;
+      silence();
       if (el) { el.pause(); el.removeAttribute('src'); el = null; }
-      try { ctx?.close(); } catch {}
-      ctx = null;
     },
   };
 }
