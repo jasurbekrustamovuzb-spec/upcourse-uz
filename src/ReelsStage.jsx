@@ -65,7 +65,7 @@ function ReelBg({ gradient, photo, wantPhoto, delay, Icon, accent, scene }) {
       {scene && <>
         <div className="absolute" style={{ width: '120%', aspectRatio: '1', left: '-35%', top: '-18%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,.2), rgba(255,255,255,0) 68%)' }} />
         <div className="absolute" style={{ width: '90%', aspectRatio: '1', right: '-40%', bottom: '4%', borderRadius: '50%', background: `radial-gradient(circle, ${accent}, rgba(255,255,255,0) 70%)`, opacity: .55 }} />
-        <Icon className="absolute" size={300} strokeWidth={1.1} style={{ right: '-60px', top: '16%', color: '#fff', opacity: .13 }} />
+        <Icon className="absolute" size={240} strokeWidth={1} style={{ left: '50%', top: '17%', marginLeft: -120, color: '#fff', opacity: .16 }} />
         <Icon className="absolute" size={110} strokeWidth={1.4} style={{ left: '8%', bottom: '38%', color: '#fff', opacity: .09 }} />
       </>}
       {wantPhoto && loaded && <div className="reels-photo absolute inset-0" style={{ backgroundImage: `url(${photo})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
@@ -83,27 +83,46 @@ function qSizeFor(text, fontScale) {
   return Math.max(15, Math.round(base * factor));
 }
 
-const Slide = memo(function Slide({ question, i, role, answer, showResult, scene, photoAllowed, fontScale, correctAnim, wrongAnim, finished, cbRef }) {
+function Rail({ vertical, saved, music, hasDescription, cbRef }) {
+  const c = cbRef.current;
+  const cls = 'flex h-[42px] w-[42px] items-center justify-center rounded-full active:scale-95';
+  return (
+    <div className={vertical ? 'absolute z-10 flex flex-col items-center gap-2.5' : 'z-10 flex items-center justify-end gap-2.5 px-3 pb-2'} style={vertical ? { right: 10, bottom: 10 } : undefined}>
+      <button type="button" onClick={c.onToggleSaved} aria-label={saved ? 'Saqlanganlardan olish' : 'Savolni saqlash'} aria-pressed={saved} className={cls} style={glass}><Heart size={21} fill={saved ? '#ff4d6d' : 'none'} style={{ color: saved ? '#ff4d6d' : '#fff' }} /></button>
+      <button type="button" onClick={c.onOpenMap} aria-label="Savollar ro‘yxati" className={cls} style={glass}><ListChecks size={20} /></button>
+      <button type="button" onClick={c.onToggleMusic} aria-label={music ? 'Musiqani o‘chirish' : 'Musiqani yoqish'} aria-pressed={music} className={cls} style={music ? { ...glass, background: 'rgba(255,255,255,.92)', color: '#111' } : glass}>{music ? <Music2 size={20} /> : <VolumeX size={20} />}</button>
+      <button type="button" onClick={c.onOpenSettings} aria-label="Sozlamalar" className={cls} style={glass}><Settings size={20} /></button>
+      {hasDescription && <button type="button" onClick={c.onOpenInfo} aria-label="Test haqida" className={`${cls} reels-rail-extra`} style={glass}><Info size={20} /></button>}
+    </div>
+  );
+}
+
+const Slide = memo(function Slide({ question, i, role, answer, showResult, scene, photoAllowed, fontScale, correctAnim, wrongAnim, finished, saved, music, hasDescription, cbRef }) {
   const bg = backgroundFor(question, i);
   const optSize = Math.max(13, Math.round(16 * fontScale / 0.85));
   const live = role === 0;
   const isMcq = question.type !== 'matching' && question.type !== 'open';
   const { renderMedia, renderMath, renderOther, onSelect } = cbRef.current;
+  const badge = <span className="mr-2 inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-lg px-1.5 align-middle text-[13px] font-bold" style={{ background: 'rgba(255,255,255,.22)', color: '#fff', fontSize: 13, lineHeight: 1, textShadow: 'none' }} aria-label={`Savol ${i + 1}`}>{i + 1}</span>;
   return (
     <section aria-hidden={!live} className="absolute inset-0 flex flex-col" style={{ transform: `translate3d(0,${role * 100}%,0)`, pointerEvents: live ? 'auto' : 'none' }}>
       <ReelBg gradient={bg.gradient} photo={bg.photo} wantPhoto={photoAllowed} scene={scene} Icon={bg.Icon} accent={bg.accent} delay={live ? 0 : 700} />
-      <div className="relative flex min-h-0 flex-1 flex-col" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 76px)' }}>
+      <div className="relative flex min-h-0 flex-1 flex-col" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 72px)' }}>
         {isMcq ? (
           <>
-            <div data-reels-scroll className="flex min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ paddingLeft: 20, paddingRight: 68 }}>
-              <div className="m-auto w-full py-3">
-                <p className="mb-2 text-xs italic" style={{ color: 'rgba(255,255,255,.78)', textShadow: '0 1px 8px rgba(0,0,0,.5)' }}>✦ {bg.phrase}</p>
-                <span className="mb-3 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold" style={{ ...glass, background: 'rgba(255,255,255,.18)' }}>Savol {i + 1}</span>
-                {!question.pdfSourceImageOnly && <h2 id={live ? `reels-q-${i}` : undefined} className="font-semibold leading-snug" style={{ color: '#fff', fontSize: qSizeFor(question.text, fontScale), textShadow: '0 2px 14px rgba(0,0,0,.55)' }}>{question.text}</h2>}
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              {/* Yuqori bo'sh joy: ruhlantiruvchi gap (savol uzun bo'lsa o'zi qisqarib yo'qoladi) */}
+              <div aria-hidden="true" className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-9 text-center">
+                <p className="font-medium italic leading-snug" style={{ color: 'rgba(255,255,255,.88)', fontSize: 19, textShadow: '0 2px 14px rgba(0,0,0,.5)' }}>“{bg.phrase}”</p>
+              </div>
+              {/* Savol: variantlar tepasida, chap tomonda (Shorts'dagi izoh kabi) */}
+              <div data-reels-scroll className="shrink-0 overflow-y-auto overscroll-contain" style={{ maxHeight: '100%', paddingLeft: 16, paddingRight: 68, paddingBottom: 12 }}>
+                {!question.pdfSourceImageOnly ? <h2 id={live ? `reels-q-${i}` : undefined} className="font-semibold leading-snug" style={{ color: '#fff', fontSize: qSizeFor(question.text, fontScale), textShadow: '0 2px 14px rgba(0,0,0,.55)' }}>{badge}{question.text}</h2> : <div>{badge}</div>}
                 {renderMedia && <div className="mt-3">{renderMedia(question)}</div>}
               </div>
+              <Rail vertical saved={saved} music={music} hasDescription={hasDescription} cbRef={cbRef} />
             </div>
-            <div data-reels-scroll data-reels-options role="group" aria-label="Javob variantlari" className="shrink-0 space-y-2 overflow-y-auto overscroll-contain px-3.5 pt-2" style={{ maxHeight: '54%', paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
+            <div data-reels-scroll data-reels-options role="group" aria-label="Javob variantlari" className="shrink-0 space-y-2 overflow-y-auto overscroll-contain px-3.5 pt-1" style={{ maxHeight: '52%', paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
               {question.options.map((option, optionIndex) => {
                 const selected = answer === optionIndex;
                 const correct = showResult && optionIndex === question.correct;
@@ -128,9 +147,12 @@ const Slide = memo(function Slide({ question, i, role, answer, showResult, scene
             </div>
           </>
         ) : (
-          <div data-reels-scroll className="mx-3 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-3xl p-4 shadow-2xl" style={{ background: cbRef.current.cardBg || '#fff', color: cbRef.current.cardInk || '#111', marginBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}>
-            {renderOther(question, i, answer, showResult)}
-          </div>
+          <>
+            <Rail saved={saved} music={music} hasDescription={hasDescription} cbRef={cbRef} />
+            <div data-reels-scroll className="mx-3 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-3xl p-4 shadow-2xl" style={{ background: cbRef.current.cardBg || '#fff', color: cbRef.current.cardInk || '#111', marginBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}>
+              {renderOther(question, i, answer, showResult)}
+            </div>
+          </>
         )}
       </div>
     </section>
@@ -154,7 +176,8 @@ export default function ReelsStage({
   const audioRef = useRef(null);
   const propsRef = useRef({});
   const cbRef = useRef({});
-  cbRef.current = { onSelect, renderMedia, renderMath, renderOther, cardBg, cardInk };
+  cbRef.current = { onSelect, renderMedia, renderMath, renderOther, cardBg, cardInk, onToggleSaved: () => toggleSavedRef.current(), onOpenMap, onOpenSettings, onOpenInfo, onToggleMusic: () => onReelsPrefs({ music: !propsRef.current.reelsPrefs.music }) };
+  const toggleSavedRef = useRef(() => {});
   propsRef.current = { index, questions, paused, finished, onNavigate, onFinish, reelsPrefs };
   const [hearts, setHearts] = useState([]);
   const [toast, setToast] = useState('');
@@ -367,6 +390,7 @@ export default function ReelsStage({
     if (!isSaved && reelsPrefs.sfx) audio().sfx('save');
     flash(isSaved ? 'Saqlanganlardan olindi' : 'Savol saqlandi ♥');
   }
+  toggleSavedRef.current = toggleSaved;
   function handleTap(event) {
     if (event.target.closest('button, input, textarea, select, math-field, a, [data-reels-options]')) return;
     const now = Date.now();
@@ -388,6 +412,7 @@ export default function ReelsStage({
     <div className="absolute inset-0 flex justify-center bg-black">
       <style>{`
 @keyframes reels-photo-in{from{opacity:0}to{opacity:1}}
+@media (max-height:690px){.reels-rail-extra{display:none}}
 @keyframes reels-heart{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-120%) scale(1)}}
 @keyframes reels-toast{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 .reels-photo{animation:reels-photo-in .6s ease-out both}
@@ -398,7 +423,7 @@ export default function ReelsStage({
           {[-1, 0, 1].map((role) => {
             const q = questions[index + role];
             if (!q) return null;
-            return <Slide key={q.id} question={q} i={index + role} role={role} answer={answers[q.id]} showResult={immediate && q.type !== 'open' && !!revealed[q.id]} scene={reelsPrefs.bg !== 'gradient'} photoAllowed={photoAllowed} fontScale={fontScale} correctAnim={playerPrefs.correctAnimation} wrongAnim={playerPrefs.wrongAnimation} finished={finished} cbRef={cbRef} />;
+            return <Slide key={q.id} question={q} i={index + role} role={role} answer={answers[q.id]} showResult={immediate && q.type !== 'open' && !!revealed[q.id]} scene={reelsPrefs.bg !== 'gradient'} photoAllowed={photoAllowed} fontScale={fontScale} correctAnim={playerPrefs.correctAnimation} wrongAnim={playerPrefs.wrongAnimation} finished={finished} saved={saved.includes(q.id)} music={!!reelsPrefs.music} hasDescription={hasDescription} cbRef={cbRef} />;
           })}
         </div>
 
@@ -422,16 +447,6 @@ export default function ReelsStage({
             </div>
           </div>
         </div>
-
-        {/* O'ng tomondagi amallar paneli */}
-        <div className="absolute z-20 flex flex-col items-center gap-2.5" style={{ right: 10, top: 'calc(env(safe-area-inset-top) + 92px)' }}>
-          <button type="button" onClick={toggleSaved} aria-label={isSaved ? 'Saqlanganlardan olish' : 'Savolni saqlash'} aria-pressed={isSaved} className={railBtn} style={glass}><Heart size={21} fill={isSaved ? '#ff4d6d' : 'none'} style={{ color: isSaved ? '#ff4d6d' : '#fff' }} /></button>
-          <button type="button" onClick={onOpenMap} aria-label="Savollar ro‘yxati" className={railBtn} style={glass}><ListChecks size={20} /></button>
-          <button type="button" onClick={() => onReelsPrefs({ music: !reelsPrefs.music })} aria-label={reelsPrefs.music ? 'Musiqani o‘chirish' : 'Musiqani yoqish'} aria-pressed={reelsPrefs.music} className={railBtn} style={reelsPrefs.music ? { ...glass, background: 'rgba(255,255,255,.9)', color: '#111' } : glass}>{reelsPrefs.music ? <Music2 size={20} /> : <VolumeX size={20} />}</button>
-          <button type="button" onClick={onOpenSettings} aria-label="Sozlamalar" className={railBtn} style={glass}><Settings size={20} /></button>
-          {hasDescription && <button type="button" onClick={onOpenInfo} aria-label="Test haqida" className={`${railBtn} reels-rail-extra`} style={glass}><Info size={20} /></button>}
-        </div>
-        <style>{`@media (max-height:690px){.reels-rail-extra{display:none}}`}</style>
 
         {/* Javobdan keyingi qisqa fikr */}
         {notice && <div role="status" aria-live="polite" className="absolute left-3 right-3 z-30 flex items-center gap-2 rounded-2xl px-3 py-2 text-xs text-white" style={{ top: 'calc(env(safe-area-inset-top) + 80px)', background: noticeTone === 'correct' ? 'rgba(30,150,90,.92)' : 'rgba(200,60,60,.92)' }}>

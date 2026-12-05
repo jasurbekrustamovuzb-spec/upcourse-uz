@@ -14,14 +14,12 @@ export const REELS_MOODS = {
   focus: { bpm: 84, lead: 'pluck', drums: 'hat', pad: true, density: 0.7, arp: true, prog: [[50, 53, 57, 60], [46, 50, 53, 57], [53, 57, 60, 64], [48, 55, 60, 64]], pent: [74, 77, 79, 81, 84] },
   // Sekin pianino akkordlari (ertalab kayfiyati)
   dawn: { bpm: 62, lead: 'piano', drums: 'none', pad: true, density: 0.45, arp: true, prog: [[55, 59, 62, 66], [52, 55, 59, 64], [48, 52, 55, 59], [50, 54, 57, 62]], pent: [67, 71, 74, 76, 79] },
-  // Yomg'ir shovqini + siyrak qo'ng'iroqlar (chuqur sokinlik)
-  rain: { bpm: 50, lead: 'bell', drums: 'none', pad: true, rain: true, density: 0.22, prog: [[52, 55, 59, 62], [48, 52, 55, 59], [55, 59, 62, 66], [50, 54, 57, 61]], pent: [64, 67, 71, 74, 76] },
   // Marimba + yumshoq zarb (mashq kayfiyati)
   study: { bpm: 70, lead: 'marimba', drums: 'kick', pad: false, density: 0.6, prog: [[53, 57, 60, 64], [50, 53, 57, 60], [58, 62, 65, 69], [48, 52, 55, 60]], pent: [72, 74, 77, 79, 81] },
 };
-const MOOD_ORDER = ['lofi', 'calm', 'focus', 'dawn', 'rain', 'study'];
+const MOOD_ORDER = ['lofi', 'calm', 'focus', 'dawn', 'study'];
 
-export const REELS_MOOD_LABELS = { lofi: 'Lo-fi', calm: 'Sokin', focus: 'Diqqat', dawn: 'Ertalab', rain: 'Yomg‘ir', study: 'Mashq' };
+export const REELS_MOOD_LABELS = { lofi: 'Lo-fi', calm: 'Sokin', focus: 'Diqqat', dawn: 'Ertalab', study: 'Mashq' };
 
 export function moodForQuestion(index) {
   return MOOD_ORDER[Math.abs(index) % MOOD_ORDER.length];
@@ -32,7 +30,6 @@ export function createReelsAudio() {
   let master = null;
   let sfxGain = null;
   let noiseBuf = null;
-  let rainSrc = null;
   let timer = null;
   let mood = 'lofi';
   let nextTime = 0;
@@ -136,34 +133,11 @@ export function createReelsAudio() {
     src.stop(t + 0.08);
   }
 
-  function startRain() {
-    if (rainSrc || !ctx) return;
-    rainSrc = ctx.createBufferSource();
-    rainSrc.buffer = noiseBuf;
-    rainSrc.loop = true;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 1400;
-    bp.Q.value = 0.5;
-    const g = ctx.createGain();
-    g.gain.value = 0.05;
-    rainSrc.connect(bp);
-    bp.connect(g);
-    g.connect(master);
-    rainSrc.start();
-  }
-  function stopRain() {
-    if (!rainSrc) return;
-    try { rainSrc.stop(); } catch {}
-    rainSrc = null;
-  }
-
   function schedule() {
     if (!ctx || !playing) return;
     const m = REELS_MOODS[mood];
     const beat = 60 / m.bpm;
     const lead = instruments[m.lead];
-    if (m.rain) startRain(); else stopRain();
     while (nextTime < ctx.currentTime + 0.6) {
       const chord = m.prog[Math.floor(step / 8) % m.prog.length];
       const sub = step % 8;
@@ -212,7 +186,7 @@ export function createReelsAudio() {
       master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.4);
       window.clearInterval(timer);
       timer = null;
-      window.setTimeout(() => { if (!playing) { stopRain(); ctx?.suspend?.(); } }, 500);
+      window.setTimeout(() => { if (!playing) { ctx?.suspend?.(); } }, 500);
     },
     // Ilova fonga o'tganda yoki ekran o'chganda: ovoz zudlik bilan o'chadi va audio muzlaydi.
     halt() {
@@ -223,7 +197,6 @@ export function createReelsAudio() {
       try {
         master.gain.cancelScheduledValues(ctx.currentTime);
         master.gain.setValueAtTime(0, ctx.currentTime);
-        stopRain();
         ctx.suspend?.();
       } catch {}
     },
@@ -254,7 +227,6 @@ export function createReelsAudio() {
       window.clearInterval(timer);
       timer = null;
       playing = false;
-      stopRain();
       try { ctx?.close(); } catch {}
       ctx = null;
     },
