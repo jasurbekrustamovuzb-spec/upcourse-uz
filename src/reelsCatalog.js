@@ -43,6 +43,41 @@ export const DEFAULT_TRACK = 'hype';
 // Faqat tijoriy foydalanishga ruxsat berilgan videolarni oling (masalan Pexels, Pixabay, Mixkit).
 // Boshqa birovning serveridagi havola o'chib ketishi mumkin. Tavsiya: 5-15 soniya, 720p, 3 MB dan kam.
 export const REELS_VIDEOS = [
-  // 'https://sayt.com/papka/dengiz.mp4',
-  // 'https://sayt.com/papka/kosmos.mp4',
+  'https://assets.mixkit.co/videos/44868/44868-360.mp4', // Marjon rifi va baliqlar
+  'https://assets.mixkit.co/videos/1610/1610-360.mp4', // Kosmosdagi yulduzlar
+  'https://assets.mixkit.co/videos/11054/11054-360.mp4', // Sherlar
+  'https://assets.mixkit.co/videos/40640/40640-360.mp4', // Katta shaharda tungi sayr
+  'https://assets.mixkit.co/videos/4647/4647-360.mp4', // Tog'lar ustida parashyutchi
+  'https://assets.mixkit.co/videos/4291/4291-360.mp4', // Baliqlar to'dasi
+  'https://assets.mixkit.co/videos/29351/29351-360.mp4', // Yer sayyorasi aylanishi
+  'https://assets.mixkit.co/videos/3668/3668-360.mp4', // Fillar
+  'https://assets.mixkit.co/videos/41375/41375-360.mp4', // Shahar ustidan, kech tushganda
+  'https://assets.mixkit.co/videos/6813/6813-360.mp4', // Samolyotdan sakrayotgan parashyutlar
+  'https://assets.mixkit.co/videos/12816/12816-360.mp4', // Rif ichida suzish
+  'https://assets.mixkit.co/videos/14185/14185-360.mp4', // Nebula
+  'https://assets.mixkit.co/videos/4071/4071-360.mp4', // Jigarrang ayiqlar
+  'https://assets.mixkit.co/videos/42048/42048-360.mp4', // Tungi transport, havodan
+  'https://assets.mixkit.co/videos/3478/3478-360.mp4', // Ekstremal skydiving
+  'https://assets.mixkit.co/videos/4465/4465-360.mp4', // Dengiz toshbaqasi
+  'https://assets.mixkit.co/videos/19636/19636-360.mp4', // Somon yo'li
+  'https://assets.mixkit.co/videos/4177/4177-360.mp4', // Gorillalar
+  'https://assets.mixkit.co/videos/42343/42343-360.mp4', // Tungi shahar harakati
+  'https://assets.mixkit.co/videos/13934/13934-360.mp4', // Parashyut mashqi
+  'https://assets.mixkit.co/videos/7255/7255-360.mp4', // Klounfish va anemon
+  'https://assets.mixkit.co/videos/14151/14151-360.mp4', // Yulduzlar va nebulalar orasida
+  'https://assets.mixkit.co/videos/4649/4649-360.mp4', // To'tiqushlar
+  'https://assets.mixkit.co/videos/41161/41161-360.mp4', // Tungi asosiy ko'cha
+  'https://assets.mixkit.co/videos/13933/13933-360.mp4', // Bulutli kunda parashyutchilar
+  'https://assets.mixkit.co/videos/35659/35659-360.mp4', // Suv ostida yorug'lik nurlari
+  'https://assets.mixkit.co/videos/32910/32910-360.mp4', // Koinotni kashf etish
+  'https://assets.mixkit.co/videos/4285/4285-360.mp4', // Tuyalar
+  'https://assets.mixkit.co/videos/4451/4451-360.mp4', // Tokio, sokin tungi ko'cha
+  'https://assets.mixkit.co/videos/11893/11893-360.mp4', // Parashyutchi qo'nishi
+  'https://assets.mixkit.co/videos/4133/4133-360.mp4', // Delfinlar
+  'https://assets.mixkit.co/videos/30889/30889-360.mp4', // Nebulalar ichidan o'tish
+  'https://assets.mixkit.co/videos/1706/1706-360.mp4', // Burgut
+  'https://assets.mixkit.co/videos/40746/40746-360.mp4', // Tungi shahar ko'chalari
+  'https://assets.mixkit.co/videos/45292/45292-360.mp4', // Paraplan tog' ustida
+  'https://assets.mixkit.co/videos/17950/17950-360.mp4', // Lionfish
+  'https://assets.mixkit.co/videos/45020/45020-360.mp4', // Qora tuynuk
 ];
