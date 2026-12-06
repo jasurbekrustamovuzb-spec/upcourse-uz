@@ -58,49 +58,84 @@ const toLegacyProgram = (course) => ({
   created_at: course.created_at || course.createdAt || null,
 });
 
+/* Profildan kursni ochish uchun signal: LearningDashboard'ni bosh sahifa paketiga tortmaslik uchun shu yerda */
+export const OPEN_PROGRAM_KEY = 'upcourse_open_program';
+export function requestOpenProgram(id) {
+  try { sessionStorage.setItem(OPEN_PROGRAM_KEY, id); } catch { /* ixtiyoriy */ }
+  window.dispatchEvent(new CustomEvent('upcourse:open-program', { detail: id }));
+}
+
+/* Katalog keshi: sahifa ochilishi bilan oxirgi ma'lumot darhol chiqadi (banner/LCP),
+   yangisi esa fonda yuklanib almashtiriladi. Har bir foydalanuvchi uchun alohida kalit. */
+const CATALOG_CACHE_PREFIX = 'upcourse-catalog-v1:';
+const catalogCacheKey = (userId) => `${CATALOG_CACHE_PREFIX}${userId || 'anon'}`;
+function readCatalogCache(userId) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(catalogCacheKey(userId)) || 'null');
+    return raw && Array.isArray(raw.programs) ? raw : null;
+  } catch { return null; }
+}
+function writeCatalogCache(userId, raw) {
+  try { localStorage.setItem(catalogCacheKey(userId), JSON.stringify(raw)); } catch { /* joy yetmasa — jim */ }
+}
+function buildCatalog(raw, legacyCourses, userId) {
+  const statMap = {};
+  (raw.stats || []).forEach((row) => { statMap[row.program_id] = row; });
+  const linkedCourseIds = new Set(raw.linked || []);
+  const visibleLegacy = legacyCourses.filter((course) => (
+    course.status === 'approved'
+    || (userId && String(course.authorId || course.author_id || '') === String(userId))
+  ));
+  const legacyPrograms = visibleLegacy
+    .filter((course) => !linkedCourseIds.has(course.id))
+    .map(toLegacyProgram);
+  legacyPrograms.forEach((program) => {
+    statMap[program.id] = { lessons: 1, quizzes: 0, minutes: 10, learners: 0, has_exam: false };
+  });
+  return {
+    programs: [...(raw.programs || []), ...legacyPrograms],
+    stats: statMap,
+    enrollments: raw.enrollments || {},
+    done: raw.done || {},
+    schemaUnavailable: !!raw.schemaUnavailable,
+  };
+}
+
 /* Kurslar: yangi kurslar va eski mavzular aralash katalogda ko‘rinadi. */
 export function useCatalog(userId, legacyCourses = []) {
-  const [state, setState] = useState({ programs: [], stats: {}, enrollments: {}, done: {}, loading: true, error: '', schemaUnavailable: false });
+  const [state, setState] = useState(() => {
+    const cached = readCatalogCache(userId);
+    return cached
+      ? { ...buildCatalog(cached, legacyCourses, userId), loading: false, error: '' }
+      : { programs: [], stats: {}, enrollments: {}, done: {}, loading: true, error: '', schemaUnavailable: false };
+  });
   const reload = useCallback(async () => {
     setState((s) => ({ ...s, loading: true, error: '' }));
     try {
-      const [programs, stats] = await Promise.all([
+      /* Barcha so'rovlar bir vaqtda ketadi (avval ketma-ket edi: kurslar → bog'lar → progress) */
+      const [programs, stats, links, enr, prog] = await Promise.all([
         supabase.from('course_programs').select('*').order('created_at', { ascending: false }),
         supabase.rpc('course_program_stats'),
+        supabase.from('course_items').select('course_id').not('course_id', 'is', null),
+        userId ? supabase.from('course_enrollments').select('program_id,last_item_id,last_seen_at,enrolled_at').eq('user_id', userId) : null,
+        userId ? supabase.from('course_item_progress').select('program_id,completed').eq('user_id', userId).eq('completed', true) : null,
       ]);
       const schemaUnavailable = isMissingProgramTable(programs.error);
       if (programs.error && !schemaUnavailable) throw programs.error;
-      const statMap = {};
-      (stats.data || []).forEach((row) => { statMap[row.program_id] = row; });
-
-      let linkedCourseIds = new Set();
-      if (!schemaUnavailable) {
-        const links = await supabase.from('course_items').select('course_id').not('course_id', 'is', null);
-        if (!links.error) linkedCourseIds = new Set((links.data || []).map((row) => row.course_id));
-      }
-
-      const visibleLegacy = legacyCourses.filter((course) => (
-        course.status === 'approved'
-        || (userId && String(course.authorId || course.author_id || '') === String(userId))
-      ));
-      const legacyPrograms = visibleLegacy
-        .filter((course) => !linkedCourseIds.has(course.id))
-        .map(toLegacyProgram);
-      const catalogPrograms = [...(programs.data || []), ...legacyPrograms];
-      legacyPrograms.forEach((program) => {
-        statMap[program.id] = { lessons: 1, quizzes: 0, minutes: 10, learners: 0, has_exam: false };
-      });
-      let enrollments = {};
-      let done = {};
-      if (userId) {
-        const [enr, prog] = await Promise.all([
-          supabase.from('course_enrollments').select('program_id,last_item_id,last_seen_at,enrolled_at').eq('user_id', userId),
-          supabase.from('course_item_progress').select('program_id,completed').eq('user_id', userId).eq('completed', true),
-        ]);
-        (enr.data || []).forEach((row) => { enrollments[row.program_id] = row; });
-        (prog.data || []).forEach((row) => { done[row.program_id] = (done[row.program_id] || 0) + 1; });
-      }
-      setState({ programs: catalogPrograms, stats: statMap, enrollments, done, loading: false, error: '', schemaUnavailable });
+      const enrollments = {};
+      const done = {};
+      (enr?.data || []).forEach((row) => { enrollments[row.program_id] = row; });
+      (prog?.data || []).forEach((row) => { done[row.program_id] = (done[row.program_id] || 0) + 1; });
+      const raw = {
+        programs: programs.data || [],
+        stats: stats.data || [],
+        linked: schemaUnavailable || links.error ? [] : (links.data || []).map((row) => row.course_id),
+        enrollments,
+        done,
+        schemaUnavailable,
+      };
+      if (!programs.error) writeCatalogCache(userId, raw);
+      setState({ ...buildCatalog(raw, legacyCourses, userId), loading: false, error: '' });
     } catch {
       setState((s) => ({ ...s, loading: false, error: 'Kurslar ro‘yxatini yuklab bo‘lmadi. Qayta urinib ko‘ring.' }));
     }

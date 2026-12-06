@@ -149,3 +149,13 @@
 .sp-topic .open small { color: var(--cp-soft); font-size: 12px; }
 .sp-topic .open:focus-visible, .sp-num:focus-visible { outline: 2px solid var(--ch-ac); outline-offset: 2px; border-radius: 10px; }
 .sp-head .ch-banner-tools { z-index: 2; }
+
+/* Profil: motivatsion maqsad kartasi */
+.lp-goal { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; color: #fff; background: linear-gradient(135deg, #1F3D2B, #3C6B4A); }
+.lp-goal-text { display: grid; gap: 6px; min-width: 0; flex: 1; }
+.lp-goal-text strong { font-size: 16.5px; line-height: 1.25; font-weight: 700; }
+.lp-goal-text > span:not(.lp-goal-bar) { font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.82); }
+.lp-goal-bar { height: 8px; margin-top: 4px; border-radius: 999px; background: rgba(255,255,255,.2); overflow: hidden; }
+.lp-goal-bar i { display: block; height: 100%; border-radius: inherit; background: #F3E3B8; transition: width .5s; }
+.lp-goal-btn { flex: none; min-height: 42px; padding: 0 16px; border-radius: 999px; border: 0; background: #F3E3B8; color: #1B2A20; font-weight: 700; font-size: 14px; cursor: pointer; }
+@media (max-width: 479px) { .lp-goal { flex-direction: column; align-items: stretch; } .lp-goal-btn { width: 100%; } }

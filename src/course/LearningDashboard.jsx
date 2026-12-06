@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Award, BookOpenCheck, ChevronRight, Clock3, GraduationCap, Target } from 'lucide-react';
 import { supabase } from '../supabaseClient.js';
-import { formatDate, formatMinutes, monogram, percent } from './cp-data.js';
+import { OPEN_PROGRAM_KEY, formatDate, formatMinutes, monogram, percent, requestOpenProgram } from './cp-data.js';
 import { CpRoot } from './ui.jsx';
 import { CertificateSheet, CertificateActions } from './Certificate.jsx';
 import './home.css';
 
-export const OPEN_PROGRAM_KEY = 'upcourse_open_program';
-export function requestOpenProgram(id) {
-  try { sessionStorage.setItem(OPEN_PROGRAM_KEY, id); } catch { /* ixtiyoriy */ }
-  window.dispatchEvent(new CustomEvent('upcourse:open-program', { detail: id }));
-}
+export { OPEN_PROGRAM_KEY, requestOpenProgram };
 
 /* Profil uchun: o'quv statistikasi, davom etayotgan kurslar va sertifikatlar */
 export default function LearningDashboard({ session }) {
@@ -51,10 +47,30 @@ export default function LearningDashboard({ session }) {
   if (!userId || !data) return null;
   const active = data.rows.filter((r) => percent(r.done, r.total) < 100);
   const finished = data.rows.length - active.length;
+  const MILESTONES = [1, 5, 10, 25, 50, 100, 250, 500];
+  const nextGoal = MILESTONES.find((m) => m > data.lessonsDone) || data.lessonsDone + 100;
+  const prevGoal = [...MILESTONES].reverse().find((m) => m <= data.lessonsDone) || 0;
+  const goalPct = Math.max(4, Math.round(((data.lessonsDone - prevGoal) / (nextGoal - prevGoal)) * 100));
+  const goalTitle = data.lessonsDone === 0
+    ? 'Birinchi qadamni bugun qo‘ying'
+    : active.length > 0
+      ? `${data.lessonsDone} ta qism tugatildi — davom eting`
+      : `${data.lessonsDone} ta qism tugatildi — yangi kurs tanlang`;
+  const goalSub = data.lessonsDone === 0
+    ? 'Bitta qism yoki test ham yetarli: boshlash eng qiyin qadam.'
+    : `Keyingi maqsad: ${nextGoal} ta qism. Yana ${nextGoal - data.lessonsDone} ta qoldi.`;
   return (
     <CpRoot>
       <section aria-labelledby="cp-learning" style={{ display: 'grid', gap: 14, marginBottom: 22 }}>
         <h3 id="cp-learning" className="ch-h lp-title">Mening o‘qishim</h3>
+        <div className="lp-goal">
+          <div className="lp-goal-text">
+            <strong>{goalTitle}</strong>
+            <span>{goalSub}</span>
+            <span className="lp-goal-bar" role="progressbar" aria-valuemin={0} aria-valuemax={nextGoal} aria-valuenow={data.lessonsDone} aria-label="Keyingi maqsad progressi"><i style={{ width: `${goalPct}%` }} /></span>
+          </div>
+          {active[0] && <button type="button" className="lp-goal-btn" onClick={() => requestOpenProgram(active[0].id)}>Davom etish</button>}
+        </div>
         <div className="lp-stats">
           <div className="lp-stat"><span className="lp-ic"><BookOpenCheck size={20} /></span><span><b>{data.lessonsDone}</b><small>tugatilgan qism</small></span></div>
           <div className="lp-stat"><span className="lp-ic"><Clock3 size={20} /></span><span><b>{formatMinutes(data.minutes)}</b><small>o‘qishga sarflangan vaqt</small></span></div>
