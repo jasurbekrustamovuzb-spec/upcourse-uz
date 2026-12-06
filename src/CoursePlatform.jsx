@@ -2,14 +2,13 @@ import { useContext, useEffect, useState } from 'react';
 import { Award, CheckCircle2, Search, XCircle } from 'lucide-react';
 import { supabase } from './supabaseClient.js';
 import { NavContext } from './App.jsx';
-import { enroll, formatDate, useCatalog, useProgram } from './course/cp-data.js';
+import { OPEN_PROGRAM_KEY, enroll, formatDate, useCatalog, useProgram } from './course/cp-data.js';
 import { CpRoot } from './course/ui.jsx';
 import CourseHome from './course/CourseHome.jsx';
 import SohaPage from './course/SohaPage.jsx';
 import CourseDetail from './course/CourseDetail.jsx';
 import CoursePlayer from './course/CoursePlayer.jsx';
 import CourseBuilder from './course/CourseBuilder.jsx';
-import { OPEN_PROGRAM_KEY } from './course/LearningDashboard.jsx';
 
 /* ?sertifikat=KOD havolasi: sertifikat haqiqiyligini tekshirish kartasi */
 function VerifyCertificate({ initialCode, onClose }) {

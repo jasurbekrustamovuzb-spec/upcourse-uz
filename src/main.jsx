@@ -30,6 +30,11 @@ class AppErrorBoundary extends React.Component {
   }
 }
 
+/* Bosh sahifa (kurslar) ochilganda kerak bo'ladigan chunkni render kutmasdan darhol yuklaymiz */
+try {
+  if (window.location.pathname === '/' && !window.location.search && !window.location.hash) import('./CoursePlatform.jsx');
+} catch { /* ahamiyatsiz */ }
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AppErrorBoundary>
