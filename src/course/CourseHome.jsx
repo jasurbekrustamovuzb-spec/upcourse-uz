@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BarChart3, BookOpen, Eye, Gift, Lightbulb, ListChecks, Loader2, Pencil, Play, Plus, Search, Share2, Trash2, X } from 'lucide-react';
-import { AuthorLine, buildShareUrl, shareItem } from '../App.jsx';
+import { AuthorLine, NavContext, buildShareUrl, shareItem } from '../App.jsx';
 import { LANGUAGES, LEVELS, formatMinutes, percent } from './cp-data.js';
 import { bannerFor } from './banners.js';
 import { useTopicMastery } from './topic-mastery.js';
@@ -17,14 +17,17 @@ function Modal({ title, onClose, children }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const { registerOverlayBackHandler } = useContext(NavContext);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') closeRef.current(); };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     ref.current?.focus();
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
-  }, []);
+    /* Telefon/brauzerdagi "ortga" tugmasi sahifadan chiqib ketmasdan, avval oynani yopadi */
+    const unregisterBack = registerOverlayBackHandler?.(() => closeRef.current());
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; unregisterBack?.(); };
+  }, [registerOverlayBackHandler]);
   return createPortal(
     <CpRoot>
       <div className="ch-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -40,6 +43,12 @@ function Modal({ title, onClose, children }) {
     document.body,
   );
 }
+
+/* Kartaning tugma/havola bo‘lmagan istalgan joyi bosilganda kurs haqidagi bo‘limni ochadi */
+const openOnCardClick = (open) => (e) => {
+  if (e.defaultPrevented || e.target.closest('button, a, input, select, textarea, label, [role="button"]')) return;
+  open();
+};
 
 const Tile = ({ value, label }) => <div className="ch-tile"><b>{value}</b><small>{label}</small></div>;
 
@@ -199,7 +208,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
         <div className="ch-hero-actions">
           <button type="button" className="ch-pill" onClick={() => setModal({ type: 'all' })}><BarChart3 size={16} /> Statistika</button>
           {onOpenTasks && <button type="button" className="ch-pill" onClick={onOpenTasks} aria-label={`Topshiriqlar va sovg‘a. ${learningTaskComplete ? '1/1 bajarildi' : '0/1 bajarildi'}`}><ListChecks size={16} /> Topshiriqlar <Gift size={15} /></button>}
-          <button type="button" className="ch-pill main" disabled={schemaUnavailable} title={schemaUnavailable ? 'Kurs bazasini yangilagandan so‘ng ochiladi' : ''} onClick={() => (userId ? onCreate() : requireAccount())}><Plus size={16} /> Kurs yaratish</button>
+          <button type="button" className="ch-pill main" disabled={schemaUnavailable} title={schemaUnavailable ? 'Kurs bazasini yangilagandan so‘ng ochiladi' : ''} onClick={() => (userId ? onCreate() : requireAccount())}><Plus size={16} /> Kurs qo‘shish</button>
         </div>
       </section>
 
@@ -221,7 +230,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
           <div className="big"><Lightbulb size={28} /></div>
           <h3 className="ch-h" style={{ margin: '0 0 6px', fontSize: 19 }}>{totalCards ? 'Hech narsa topilmadi' : 'Hozircha kurs yo‘q'}</h3>
           <p className="cp-soft" style={{ margin: '0 0 12px' }}>{totalCards ? 'Boshqa so‘z bilan qidirib ko‘ring.' : 'Birinchi kursni siz yarating.'}</p>
-          {!totalCards && <button type="button" className="ch-pill main" disabled={schemaUnavailable} onClick={() => (userId ? onCreate() : requireAccount())}><Plus size={16} /> Kurs yaratish</button>}
+          {!totalCards && <button type="button" className="ch-pill main" disabled={schemaUnavailable} onClick={() => (userId ? onCreate() : requireAccount())}><Plus size={16} /> Kurs qo‘shish</button>}
         </div>
       ) : (
         <>
@@ -235,7 +244,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
                 const started = d > 0 || countState(g, 1) > 0;
                 const next = nextTopic(g);
                 return (
-                  <article key={c.id} className="ch-card">
+                  <article key={c.id} className="ch-card" style={{ cursor: 'pointer' }} onClick={openOnCardClick(() => onOpenSoha(g.id))}>
                     <div className="ch-banner" style={{ backgroundImage: `url("${bannerFor(null, g.name, index)}")`, cursor: 'pointer' }} onClick={() => onOpenSoha(g.id)}>
                       <div className="ch-banner-tools" onClick={(e) => e.stopPropagation()}>
                         <button type="button" className="ch-icon-btn glass" aria-label={`${g.name} sohasini ulashish`} title="Ulashish" onClick={() => shareSoha(g)}><Share2 size={16} /></button>
@@ -269,7 +278,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
               const manage = isAdmin || (userId && p.author_id === userId);
               const st = stats[p.id] || {};
               return (
-                <article key={c.id} className="ch-card">
+                <article key={c.id} className="ch-card" style={{ cursor: 'pointer' }} onClick={openOnCardClick(() => onOpen(p.id))}>
                   <div className="ch-banner" style={{ backgroundImage: `url("${bannerFor(p.accent, p.title, index)}")`, cursor: 'pointer' }} onClick={() => onOpen(p.id)}>
                     <div className="ch-banner-tools" onClick={(e) => e.stopPropagation()}>
                       <button type="button" className="ch-icon-btn glass" aria-label={`${p.title} kursini ulashish`} title="Ulashish" onClick={() => shareProgram(p)}><Share2 size={16} /></button>
