@@ -8,6 +8,72 @@ import TeamBattleLibrary from './TeamBattleLibrary.jsx';
 const PausedTestsPanel = lazy(() => import('./PausedTestsPanel.jsx'));
 const LearningDashboard = lazy(() => import('./course/LearningDashboard.jsx'));
 const SharedResourcesPanel = lazy(() => import('./DeferredSharedResources.jsx').then((module) => ({ default: module.SharedResourcesPanel })));
+
+/* Ikkala profil (o'zingizniki va ommaviy) uchun umumiy "hero": gradient butun
+   kenglikda, matn gradient ustida oq rangda — avatar/ism bannerga tushib
+   qolib o'qilmay qolmaydi. Mobilda main'ning chetki va yuqori bo'sh joyini yeydi. */
+function ProfileHero({ bannerKey, firstName, lastName, username, bio, badge, isAdmin, onBack, topActions, onAddBio, children }) {
+  const fullName = `${firstName || ''} ${lastName || ''}`.trim();
+  const initials = `${(firstName || username || '?').slice(0, 1)}${(lastName || '').slice(0, 1)}`.toUpperCase();
+  return (
+    <section className="-mx-5 sm:mx-0 -mt-4 sm:mt-0 mb-5 sm:mb-6 overflow-hidden sm:rounded-3xl" style={{ color: '#fff', background: `linear-gradient(180deg, rgba(8,16,11,.10) 0%, rgba(8,16,11,.46) 100%), ${bannerGradient(bannerKey)}` }}>
+      <div className="px-5 pb-4 pt-3 sm:px-7">
+        <div className="flex min-h-9 items-center justify-between gap-3">
+          {onBack ? (
+            <button type="button" onClick={onBack} className="-ml-2 inline-flex h-9 items-center gap-1 rounded-full pl-2 pr-3 text-[14px] focus-visible:outline focus-visible:outline-2" style={{ ...fontBody, color: 'rgba(255,255,255,.92)', outlineColor: '#fff' }}>
+              <ArrowLeft size={16} /> Ortga
+            </button>
+          ) : <span />}
+          <div className="flex items-center gap-2">{topActions}</div>
+        </div>
+        <div className="mt-2 flex items-center gap-4">
+          <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-full" style={{ background: 'rgba(255,255,255,.16)', border: '3px solid rgba(255,255,255,.85)', boxShadow: '0 6px 18px rgba(0,0,0,.25)' }}>
+            <span className="text-2xl" style={{ ...fontDisplay, color: '#fff', fontWeight: 700 }}>{initials}</span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h1 className="min-w-0 break-words text-[23px] leading-tight sm:text-[26px]" style={{ ...fontDisplay, color: '#fff', fontWeight: 700 }}>{fullName || `@${username}`}</h1>
+              {badge && <CollectibleThumb collectibleId={badge} size={22} />}
+              {isAdmin && <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ ...fontBody, background: 'rgba(255,255,255,.18)', color: '#fff' }}><ShieldCheck size={12} /> Admin</span>}
+            </div>
+            {username && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <span className="text-[14px]" style={{ ...fontBody, color: '#F3E3B8', fontWeight: 600 }}>@{username}</span>
+                <ShareButton url={buildShareUrl({ u: username })} title={fullName || username} small tone="light" />
+              </div>
+            )}
+          </div>
+        </div>
+        {bio ? (
+          <LinkedUsernameText text={bio} className="mt-3.5 max-w-xl text-[14.5px] leading-relaxed" style={{ ...fontBody, color: 'rgba(255,255,255,.92)' }} />
+        ) : onAddBio ? (
+          <button type="button" onClick={onAddBio} className="mt-3.5 inline-flex items-center rounded-full px-3.5 py-2 text-[13px]" style={{ ...fontBody, color: '#fff', border: '1px dashed rgba(255,255,255,.55)' }}>
+            Maqsadingiz va qiziqishlaringizni yozing
+          </button>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function ProfileTabs({ tabs, value, onChange }) {
+  return (
+    <div role="tablist" className="mb-4 flex border-b" style={{ borderColor: C.rule }}>
+      {tabs.map(({ key, label, Icon, count }) => {
+        const active = value === key;
+        return (
+          <button key={key} role="tab" aria-selected={active} type="button" onClick={() => onChange(key)} className="relative flex flex-1 items-center justify-center gap-1.5 py-3.5 text-[14px] focus-visible:outline focus-visible:outline-2" style={{ ...fontBody, color: active ? C.ink : C.inkSoft, fontWeight: active ? 700 : 500, outlineColor: C.gold }}>
+            <Icon size={16} /> {label}
+            {count != null && <span className="rounded-full px-1.5 text-[11px] font-semibold" style={{ background: active ? C.goldSoft : C.paper, color: active ? C.cover : C.inkSoft }}>{count}</span>}
+            {active && <span className="absolute inset-x-3 -bottom-px h-[3px] rounded-full" style={{ background: C.gold }} />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function PublicProfileView({ username, courses, tests, onBack, onOpenItem, onOpenProfile, onOpenChat, session }) {
   const [loading, setLoading] = useState(true);
   const [contentLoading, setContentLoading] = useState(false);
@@ -101,105 +167,61 @@ export function PublicProfileView({ username, courses, tests, onBack, onOpenItem
   ]).values());
   const items = section === 'kurslar' ? myCourses : section === 'testlar' ? myTests : [];
 
-  /* Instagram uslubidagi kvadrat "plitka" — kurs/test kartochkasi.
-     Kelajakda shu funksiyaga (masalan kolleksiya belgisi, ball, yoqtirish
-     soni) qo'shimcha kichik elementlar qo'shish oson bo'lishi uchun
-     alohida, mustaqil komponent qilib chiqarildi. */
-  const Tile = ({ item, kind }) => (
-    <button
-      onClick={() => onOpenItem(kind, item.id)}
-      className="aspect-square min-w-0 rounded-lg flex flex-col items-center justify-center gap-2 p-2.5 text-center transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2"
-      style={{ background: C.surface, border: `1px solid ${C.rule}`, outlineColor: C.gold }}
-    >
-      {kind === 'kurslar' ? <BookOpen size={20} style={{ color: C.gold, flexShrink: 0 }} /> : <ListChecks size={20} style={{ color: C.gold, flexShrink: 0 }} />}
-      <div
-        className="text-[12px] leading-tight w-full"
-        style={{ ...fontBody, color: C.ink, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+  const Tile = ({ item, kind }) => {
+    const hue = kind === 'kurslar' ? 210 : 255;
+    const Icon = kind === 'kurslar' ? BookOpen : ListChecks;
+    return (
+      <button
+        onClick={() => onOpenItem(kind, item.id)}
+        className="flex min-h-[116px] min-w-0 flex-col items-start justify-between gap-3 rounded-2xl p-3.5 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2"
+        style={{ background: C.surface, border: `1px solid ${C.rule}`, outlineColor: C.gold }}
       >
-        {item.title}
-      </div>
-    </button>
-  );
+        <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl" style={{ background: `hsl(${hue} 32% 92%)`, color: `hsl(${hue} 34% 36%)` }}><Icon size={18} /></span>
+        <span className="w-full text-[14px] font-medium leading-snug" style={{ ...fontBody, color: C.ink, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.title}</span>
+      </button>
+    );
+  };
+  const canMessage = session?.user?.id && session.user.id !== row.id;
 
   return (
     <div>
-      {backButton}
-
-      <div className="rounded-lg overflow-hidden mb-6" style={{ background: C.surface, border: `1px solid ${C.rule}` }}>
-        <div className="h-24 sm:h-28" style={{ background: bannerGradient(row.bannerKey) }} />
-        <div className="px-5 pb-5 -mt-12 relative">
-          <div className="flex items-end justify-between gap-3">
-            <div
-              className="w-24 h-24 rounded-full flex items-center justify-center flex-shrink-0"
-              style={{ background: C.surface, border: `3px solid ${C.surface}`, boxShadow: '0 2px 8px rgba(0,0,0,0.18)' }}
-            >
-              <div className="w-full h-full rounded-full flex items-center justify-center" style={{ background: bannerGradient(row.bannerKey) }}>
-                <span className="text-xl" style={{ ...fontDisplay, color: C.white, fontWeight: 700 }}>
-                  {(row.firstName || '?').slice(0, 1).toUpperCase()}{(row.lastName || '').slice(0, 1).toUpperCase()}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-              <span className="font-medium text-lg truncate" style={{ ...fontDisplay, color: C.ink, fontWeight: 700 }}>{fullName || `@${row.username}`}</span>
-              {badge && <CollectibleThumb collectibleId={badge} size={20} />}
-            </div>
-            <div className="flex items-center gap-2 mt-0.5">
-              <div className="text-[13px]" style={{ ...fontMono, color: C.gold }}>@{row.username}</div>
-              <ShareButton url={buildShareUrl({ u: row.username })} title={fullName || row.username} small />
-            </div>
-            {row.bio && <LinkedUsernameText text={row.bio} className="text-[14px] mt-2 max-w-md" style={{ ...fontBody, color: C.inkSoft }} />}
-          </div>
-
-          <div className="flex flex-wrap gap-x-6 gap-y-3 mt-4 pt-4" style={{ borderTop: `1px solid ${C.rule}` }}>
-            <div>
-              <div className="text-base font-medium" style={{ ...fontMono, color: C.ink }}>{contentLoading ? '…' : myCourses.length}</div>
-              <div className="text-xs" style={{ ...fontBody, color: C.inkSoft }}>Mavzular</div>
-            </div>
-            <div>
-              <div className="text-base font-medium" style={{ ...fontMono, color: C.ink }}>{contentLoading ? '…' : myTests.length}</div>
-              <div className="text-xs" style={{ ...fontBody, color: C.inkSoft }}>Testlar</div>
-            </div>
-            <Suspense fallback={<div className="h-9 w-24 rounded-full animate-pulse" style={{ background: C.paper }} />}>
-              <ProfileFollowView userId={row.id} session={session} onOpenProfile={onOpenProfile} />
-            {session?.user?.id && session.user.id !== row.id && (
-              <button type="button" onClick={() => onOpenChat?.(row.id)} className="inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors hover:bg-black/5" style={{ ...fontBody, color: C.accent, borderColor: C.rule }} aria-label="Xabar yuborish">
+      <ProfileHero
+        bannerKey={row.bannerKey}
+        firstName={row.firstName}
+        lastName={row.lastName}
+        username={row.username}
+        bio={row.bio}
+        badge={badge}
+        onBack={onBack}
+      >
+        <Suspense fallback={<div className="h-24" />}>
+          <ProfileFollowView
+            hero
+            userId={row.id}
+            session={session}
+            onOpenProfile={onOpenProfile}
+            leadStats={[
+              { value: contentLoading ? '…' : myCourses.length, label: 'Mavzular' },
+              { value: contentLoading ? '…' : myTests.length, label: 'Testlar' },
+            ]}
+            extraActions={canMessage ? (
+              <button type="button" onClick={() => onOpenChat?.(row.id)} className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold" style={{ ...fontBody, color: '#fff', border: '1px solid rgba(255,255,255,.45)', background: 'rgba(255,255,255,.10)' }} aria-label="Xabar yuborish">
                 <MessageCircle size={15} /> Xabar
               </button>
-            )}
-            </Suspense>
-          </div>
-        </div>
-      </div>
+            ) : null}
+          />
+        </Suspense>
+      </ProfileHero>
 
-      {/* Instagram uslubidagi bo'lim almashtirgich. Kelajakda yana bo'lim
-          (masalan "Kolleksiyalar") qo'shilsa, shu qatorga yana bitta
-          tugma qo'shish kifoya. */}
-      <div className="flex" style={{ borderTop: `1px solid ${C.rule}` }}>
-        <button
-          onClick={() => setSection('kurslar')}
-          className="flex-1 flex items-center justify-center gap-1.5 py-3 text-[12px]"
-          style={{ ...fontMono, letterSpacing: '0.04em', color: section === 'kurslar' ? C.ink : C.inkSoft, borderTop: `2px solid ${section === 'kurslar' ? C.ink : 'transparent'}`, marginTop: '-1px' }}
-        >
-          <BookOpen size={15} /> MAVZULAR
-        </button>
-        <button
-          onClick={() => setSection('testlar')}
-          className="flex-1 flex items-center justify-center gap-1.5 py-3 text-[12px]"
-          style={{ ...fontMono, letterSpacing: '0.04em', color: section === 'testlar' ? C.ink : C.inkSoft, borderTop: `2px solid ${section === 'testlar' ? C.ink : 'transparent'}`, marginTop: '-1px' }}
-        >
-          <ListChecks size={15} /> TESTLAR
-        </button>
-        <button
-          onClick={() => setSection('kolleksiyalar')}
-          className="flex-1 flex items-center justify-center gap-1.5 py-3 text-[11px] sm:text-[12px]"
-          style={{ ...fontMono, letterSpacing: '0.04em', color: section === 'kolleksiyalar' ? C.ink : C.inkSoft, borderTop: `2px solid ${section === 'kolleksiyalar' ? C.ink : 'transparent'}`, marginTop: '-1px' }}
-        >
-          <Award size={15} /> NISHONLAR
-        </button>
-      </div>
+      <ProfileTabs
+        value={section}
+        onChange={setSection}
+        tabs={[
+          { key: 'kurslar', label: 'Mavzular', Icon: BookOpen, count: contentLoading ? null : myCourses.length },
+          { key: 'testlar', label: 'Testlar', Icon: ListChecks, count: contentLoading ? null : myTests.length },
+          { key: 'kolleksiyalar', label: 'Nishonlar', Icon: Award },
+        ]}
+      />
 
       {section === 'kolleksiyalar' ? (
         <Suspense fallback={<SectionLoading label="Kolleksiyalar yuklanmoqda…" compact />}>
@@ -212,13 +234,13 @@ export function PublicProfileView({ username, courses, tests, onBack, onOpenItem
       ) : contentLoading && authorContent.userId !== row.id ? (
         <SectionLoading label="Materiallar yuklanmoqda…" compact />
       ) : items.length === 0 ? (
-        <div className="py-10 text-center">
+        <div className="rounded-2xl px-5 py-10 text-center" style={{ border: `1.5px dashed ${C.rule}` }}>
           <div className="text-sm" style={{ ...fontBody, color: C.inkSoft }}>
             {section === 'kurslar' ? 'Hozircha ommaviy mavzu yoʻq.' : 'Hozircha ommaviy test yoʻq.'}
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mt-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {items.map((item) => (
             <Tile key={item.id} item={item} kind={section} />
           ))}
@@ -436,79 +458,56 @@ export function ProfileView({ session, profile, authLoading, pausedTests, onResu
 
   return (
     <div>
-      <div className="-mx-4 sm:mx-0 overflow-hidden mb-6 rounded-2xl sm:rounded-3xl border" style={{ background: C.surface, borderColor: C.rule, boxShadow: '0 10px 28px rgba(25,38,29,.06)' }}>
-        <div className="h-28 sm:h-36 relative" style={{ background: bannerGradient(profile.bannerKey) }}>
-          <span className="absolute right-4 top-4 rounded-full px-3 py-1.5 text-[10px] font-semibold tracking-[.14em]" style={{ ...fontMono, color: C.white, background: 'rgba(20,30,22,.22)', border: '1px solid rgba(255,255,255,.24)' }}>UPCOURSE · PROFIL</span>
-        </div>
-        <div className="px-4 sm:px-7 pb-5 -mt-12 relative">
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-            <div className="flex min-w-0 items-end gap-3 sm:gap-4">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: C.surface, border: `3px solid ${C.surface}`, boxShadow: '0 3px 12px rgba(0,0,0,.18)' }}>
-                <div className="w-full h-full rounded-full flex items-center justify-center" style={{ background: bannerGradient(profile.bannerKey) }}>
-                  <span className="text-xl sm:text-2xl" style={{ ...fontDisplay, color: C.white, fontWeight: 700 }}>
-                    {(profile.firstName?.[0] || '').toUpperCase()}{(profile.lastName?.[0] || '').toUpperCase()}
-                  </span>
-                </div>
-              </div>
-              <div className="min-w-0 pb-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xl sm:text-2xl leading-tight" style={{ ...fontDisplay, color: C.ink, fontWeight: 700 }}>{`${profile.firstName || ''} ${profile.lastName || ''}`.trim()}</span>
-                  {myBadge && <CollectibleThumb collectibleId={myBadge} size={22} />}
-                  {isAdmin && <span className="text-[10px] inline-flex items-center gap-1 px-2 py-1 rounded-full" style={{ ...fontMono, color: C.cover, background: C.goldSoft }}><ShieldCheck size={11} /> Admin</span>}
-                </div>
-                {profile.username && (
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <div className="text-[13px]" style={{ ...fontMono, color: C.gold }}>@{profile.username}</div>
-                    <ShareButton url={buildShareUrl({ u: profile.username })} title={`${profile.firstName || ''} ${profile.lastName || ''}`.trim()} small />
-                  </div>
-                )}
-                {profile.bio && <LinkedUsernameText text={profile.bio} className="text-[13px] mt-1 max-w-xl line-clamp-2" style={{ ...fontBody, color: C.inkSoft }} />}
-              </div>
-            </div>
-            <div className="flex items-center gap-2 mb-1 ml-auto">
-              {isAdmin && (
-                <button type="button" onClick={onOpenAdmin} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium" style={{ ...fontBody, color: C.cover, background: C.goldSoft, border: `1px solid ${C.coverLine}` }}>
-                  <ShieldCheck size={14} /> Admin panel
-                </button>
-              )}
-              <button onClick={() => setSettingsOpen(true)} aria-label="Sozlamalar" className="inline-flex items-center justify-center w-9 h-9 rounded-full flex-shrink-0" style={{ color: C.inkSoft, border: `1px solid ${C.rule}`, background: C.surface }}>
-                <Settings size={16} />
-              </button>
-            </div>
-          </div>
-
-          {settingsOpen && (
-            <div className="mt-3">
-              <ProfileSettingsPanel
-                profile={profile}
-                currentUserId={session.user.id}
-                onSave={onSaveProfile}
-                onSignOut={onSignOut}
-                onSwitchAccount={switchGoogleAccount}
-                onClose={() => setSettingsOpen(false)}
-              />
-            </div>
+      <ProfileHero
+        bannerKey={profile.bannerKey}
+        firstName={profile.firstName}
+        lastName={profile.lastName}
+        username={profile.username}
+        bio={profile.bio}
+        badge={myBadge}
+        isAdmin={isAdmin}
+        onAddBio={() => setSettingsOpen(true)}
+        topActions={<>
+          {isAdmin && (
+            <button type="button" onClick={onOpenAdmin} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold" style={{ ...fontBody, color: '#1B2A20', background: '#F3E3B8' }}>
+              <ShieldCheck size={15} /> Admin panel
+            </button>
           )}
+          <button onClick={() => setSettingsOpen((v) => !v)} aria-label="Sozlamalar" aria-expanded={settingsOpen} className="inline-flex h-9 w-9 items-center justify-center rounded-full" style={{ color: '#fff', border: '1px solid rgba(255,255,255,.4)', background: 'rgba(255,255,255,.10)' }}>
+            <Settings size={16} />
+          </button>
+        </>}
+      >
+        <Suspense fallback={<div className="h-20" />}>
+          <ProfileFollowView
+            hero
+            userId={session.user.id}
+            session={session}
+            onOpenProfile={onOpenProfile}
+            leadStats={[
+              { value: myCourses.length, label: 'Mavzular' },
+              { value: myTests.length, label: 'Testlar' },
+            ]}
+          />
+        </Suspense>
+      </ProfileHero>
 
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-5 pt-4" style={{ borderTop: `1px solid ${C.rule}` }}>
-            <div>
-              <div className="text-base font-medium" style={{ ...fontMono, color: C.ink }}>{myCourses.length}</div>
-              <div className="text-xs" style={{ ...fontBody, color: C.inkSoft }}>Mavzular</div>
-            </div>
-            <div>
-              <div className="text-base font-medium" style={{ ...fontMono, color: C.ink }}>{myTests.length}</div>
-              <div className="text-xs" style={{ ...fontBody, color: C.inkSoft }}>Testlar</div>
-            </div>
-            <Suspense fallback={<span className="text-xs" style={{ ...fontBody, color: C.inkSoft }}>Yuklanmoqda…</span>}>
-              <ProfileFollowView userId={session.user.id} session={session} onOpenProfile={onOpenProfile} />
-            </Suspense>
-          </div>
+      {settingsOpen && (
+        <div className="mb-5">
+          <ProfileSettingsPanel
+            profile={profile}
+            currentUserId={session.user.id}
+            onSave={onSaveProfile}
+            onSignOut={onSignOut}
+            onSwitchAccount={switchGoogleAccount}
+            onClose={() => setSettingsOpen(false)}
+          />
         </div>
-      </div>
+      )}
 
       {!!pausedTests?.length && <Suspense fallback={null}><PausedTestsPanel attempts={pausedTests} placement="profile" onResume={onResumePausedTest} onVisibilityChange={onPausedTestVisibilityChange} /></Suspense>}
       <Suspense fallback={null}><LearningDashboard session={session} /></Suspense>
-      <SectionHeading eyebrow="Mening hisobim" title="Mening kurs va testlarim" />
+      <h2 className="mb-3 mt-2 text-[20px]" style={{ ...fontDisplay, color: C.ink, fontWeight: 700 }}>Mening materiallarim</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {[
           { key: 'kurslar', Icon: BookOpen, hue: 210, title: 'Mening mavzularim', sub: `${myCourses.length} ta` },

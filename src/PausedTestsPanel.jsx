@@ -9,14 +9,14 @@ export default function PausedTestsPanel({ attempts = [], placement = 'home', on
     <section className="mb-3 rounded-xl p-2.5 sm:p-3" style={{ background: C.surface, border: `1px solid ${C.rule}` }} aria-label="Tanaffusdagi testlar">
       <div className="mb-1.5 flex items-center gap-1.5">
         <Pause size={14} style={{ color: C.accent }} />
-        <h3 className="text-xs font-semibold" style={{ ...fontBody, color: C.ink }}>Tanaffusdagi testlar</h3>
+        <h3 className="text-[13px] font-semibold" style={{ ...fontBody, color: C.ink }}>Tanaffusdagi testlar</h3>
       </div>
       <div className="space-y-2">
         {visibleAttempts.map((attempt) => (
           <article key={attempt.testId} className="flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-lg px-2.5 py-1.5" style={{ background: C.paper, border: `1px solid ${C.rule}` }}>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-xs font-medium" style={{ ...fontBody, color: C.ink }}>{attempt.testTitle || 'Saqlangan test'}</div>
-              <div className="mt-0.5 text-[10px]" style={{ ...fontMono, color: C.inkSoft }}>{attempt.answeredCount || 0}/{attempt.totalCount || 0} javob · {formatDuration(attempt.seconds || 0)}</div>
+              <div className="truncate text-sm font-medium" style={{ ...fontBody, color: C.ink }}>{attempt.testTitle || 'Saqlangan test'}</div>
+              <div className="mt-0.5 text-[12px]" style={{ ...fontBody, color: C.inkSoft }}>{attempt.answeredCount || 0}/{attempt.totalCount || 0} javob · {formatDuration(attempt.seconds || 0)}</div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <button type="button" onClick={() => onResume?.(attempt, false)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold" style={{ ...fontBody, color: C.white, background: C.cover }}><Play size={12} /> Davom</button>

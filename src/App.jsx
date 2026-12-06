@@ -1785,7 +1785,7 @@ export function BrowseHeading({ eyebrow, title, icon: Icon = BookOpen, kind = 'c
    Qurilmada Web Share qo'llab-quvvatlansa (mobil brauzerlarning
    aksariyati) — tizim ulashish oynasini ochadi (Telegram, WhatsApp va h.k.
    to'g'ridan-to'g'ri chiqadi). Aks holda havola clipboard'ga nusxalanadi. */
-export function ShareButton({ url, title, small, onShareToFollowers }) {
+export function ShareButton({ url, title, small, onShareToFollowers, tone }) {
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -1813,7 +1813,7 @@ export function ShareButton({ url, title, small, onShareToFollowers }) {
         aria-label="Havolani ulashish"
         aria-expanded={onShareToFollowers ? open : undefined}
         className={`inline-flex items-center gap-1.5 rounded-full focus-visible:outline focus-visible:outline-2 ${small ? 'text-xs px-2.5 py-1.5' : 'text-[13px] px-3 py-1.5'}`}
-        style={{ ...fontBody, color: C.inkSoft, border: `1px solid ${C.rule}`, outlineColor: C.gold }}
+        style={tone === 'light' ? { ...fontBody, color: '#fff', border: '1px solid rgba(255,255,255,.38)', background: 'rgba(255,255,255,.10)', outlineColor: '#fff' } : { ...fontBody, color: C.inkSoft, border: `1px solid ${C.rule}`, outlineColor: C.gold }}
       >
         <Share2 size={small ? 12 : 13} />
         {copied ? 'Nusxalandi ✓' : 'Ulashish'}
