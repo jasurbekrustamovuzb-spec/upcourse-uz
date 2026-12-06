@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Award, BookOpenCheck, Clock3, GraduationCap, Target } from 'lucide-react';
+import { Award, BookOpenCheck, ChevronRight, Clock3, GraduationCap, Target } from 'lucide-react';
 import { supabase } from '../supabaseClient.js';
 import { formatDate, formatMinutes, monogram, percent } from './cp-data.js';
-import { CpRoot, ProgressBar, accentGradient } from './ui.jsx';
+import { CpRoot } from './ui.jsx';
 import { CertificateSheet, CertificateActions } from './Certificate.jsx';
+import './home.css';
 
+const HUES = [205, 265, 165, 235, 95, 185];
 export const OPEN_PROGRAM_KEY = 'upcourse_open_program';
 export function requestOpenProgram(id) {
   try { sessionStorage.setItem(OPEN_PROGRAM_KEY, id); } catch { /* ixtiyoriy */ }
@@ -53,38 +55,38 @@ export default function LearningDashboard({ session }) {
   return (
     <CpRoot>
       <section aria-labelledby="cp-learning" style={{ display: 'grid', gap: 14, marginBottom: 22 }}>
-        <h3 id="cp-learning" className="cp-display" style={{ margin: 0, fontSize: 22 }}>Mening o‘qishim</h3>
-        <div className="cp-stats">
-          <div className="cp-stat"><BookOpenCheck size={18} /><b>{data.lessonsDone}</b><small>tugatilgan qism</small></div>
-          <div className="cp-stat"><Clock3 size={18} /><b>{formatMinutes(data.minutes)}</b><small>o‘qishga sarflangan vaqt</small></div>
-          <div className="cp-stat"><Target size={18} /><b>{data.avg == null ? '—' : `${data.avg}%`}</b><small>testlar o‘rtacha bali</small></div>
-          <div className="cp-stat"><Award size={18} /><b>{data.certs.length}</b><small>sertifikat · {finished} kurs tugagan</small></div>
+        <h3 id="cp-learning" className="ch-h lp-title">Mening o‘qishim</h3>
+        <div className="lp-stats">
+          <div className="lp-stat" style={{ '--h': 205 }}><span className="lp-ic"><BookOpenCheck size={20} /></span><span><b>{data.lessonsDone}</b><small>tugatilgan qism</small></span></div>
+          <div className="lp-stat" style={{ '--h': 265 }}><span className="lp-ic"><Clock3 size={20} /></span><span><b>{formatMinutes(data.minutes)}</b><small>o‘qishga sarflangan vaqt</small></span></div>
+          <div className="lp-stat" style={{ '--h': 165 }}><span className="lp-ic"><Target size={20} /></span><span><b>{data.avg == null ? '—' : `${data.avg}%`}</b><small>testlar o‘rtacha bali</small></span></div>
+          <div className="lp-stat" style={{ '--h': 38 }}><span className="lp-ic"><Award size={20} /></span><span><b>{data.certs.length}</b><small>sertifikat · {finished} kurs tugagan</small></span></div>
         </div>
         {active.length > 0 ? (
-          <div style={{ display: 'grid', gap: 10 }}>
-            {active.slice(0, 4).map((r) => (
-              <button key={r.id} type="button" className="cp-row" onClick={() => requestOpenProgram(r.id)}>
-                <span className="sq" style={{ background: accentGradient(r.accent) }}>{monogram(r.title)}</span>
-                <span style={{ minWidth: 0, display: 'grid', gap: 6 }}>
-                  <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</strong>
-                  <ProgressBar value={percent(r.done, r.total)} label={`${r.title} progressi`} />
+          <div className="lp-list">
+            {active.slice(0, 4).map((r, i) => (
+              <button key={r.id} type="button" className="lp-row" style={{ '--h': HUES[i % HUES.length] }} onClick={() => requestOpenProgram(r.id)}>
+                <span className="sq">{monogram(r.title)}</span>
+                <span className="t">
+                  <strong>{r.title}</strong>
+                  <span className="lp-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent(r.done, r.total)} aria-label={`${r.title} progressi`}><i style={{ width: `${percent(r.done, r.total)}%` }} /></span>
                 </span>
-                <span className="cp-mono" style={{ fontSize: 13 }}>{percent(r.done, r.total)}%</span>
+                <span className="pct">{percent(r.done, r.total)}%</span>
               </button>
             ))}
           </div>
         ) : (
-          <div className="cp-empty"><GraduationCap size={30} style={{ margin: '0 auto 6px' }} /><p className="cp-soft" style={{ margin: 0 }}>Davom etayotgan kurs yo‘q. Bosh sahifadan kurs tanlang.</p></div>
+          <div className="ch-empty" style={{ padding: '22px 16px' }}><GraduationCap size={28} style={{ margin: '0 auto 6px' }} /><p className="cp-soft" style={{ margin: 0 }}>Davom etayotgan kurs yo‘q. Bosh sahifadan kurs tanlang.</p></div>
         )}
         {data.certs.length > 0 && (
-          <div style={{ display: 'grid', gap: 10 }}>
-            <strong>Sertifikatlarim</strong>
+          <div className="lp-list">
+            <span className="lp-sub">Sertifikatlarim</span>
             {data.certs.map((c) => (
-              <div key={c.code} className="cp-panel" style={{ padding: 12, display: 'grid', gap: 10 }}>
-                <button type="button" className="cp-row" style={{ border: 0, padding: 0, background: 'none' }} onClick={() => setOpenCert(openCert === c.code ? null : c.code)} aria-expanded={openCert === c.code}>
-                  <span className="sq" style={{ background: 'var(--cp-gold)' }}><Award size={22} /></span>
-                  <span style={{ minWidth: 0 }}><strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{c.program_title}</strong><small className="cp-soft">{formatDate(c.issued_at)} · {c.score}% · {c.code}</small></span>
-                  <span />
+              <div key={c.code} className="lp-cert">
+                <button type="button" className="lp-row" style={{ '--h': 38 }} onClick={() => setOpenCert(openCert === c.code ? null : c.code)} aria-expanded={openCert === c.code}>
+                  <span className="sq"><Award size={22} /></span>
+                  <span className="t"><strong style={{ whiteSpace: 'normal' }}>{c.program_title}</strong><small>{formatDate(c.issued_at)} · {c.score}% · {c.code}</small></span>
+                  <ChevronRight size={18} style={{ transform: openCert === c.code ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }} aria-hidden="true" />
                 </button>
                 {openCert === c.code && <><CertificateSheet cert={c} /><CertificateActions cert={c} /></>}
               </div>

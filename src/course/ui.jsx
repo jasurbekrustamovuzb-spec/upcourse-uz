@@ -16,7 +16,7 @@ export function CpRoot({ children, className = '' }) {
     '--cp-gold-tint': C.selectedTint, '--cp-ok': dark ? '#6CC08A' : '#2F7D4F', '--cp-ok-tint': C.successTint,
     '--cp-red': C.red, '--cp-red-tint': C.dangerTint, '--cp-tint': dark ? 'rgba(255,255,255,.07)' : 'rgba(34,42,36,.06)',
   };
-  return <div className={`cp-root ${className}`} style={vars}>{children}</div>;
+  return <div className={`cp-root ${className}`} data-theme={dark ? 'dark' : 'light'} style={vars}>{children}</div>;
 }
 
 export function Pips({ level }) {

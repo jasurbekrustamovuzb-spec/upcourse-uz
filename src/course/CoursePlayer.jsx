@@ -59,7 +59,6 @@ function LessonStage({ item, done, onComplete }) {
 /* ---------------------------------------------------------------- test / imtihon */
 function QuizStage({ item, program, progress, onScored, onNext }) {
   const [questions, setQuestions] = useState(null);
-  const [skipped, setSkipped] = useState(0);
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -70,15 +69,19 @@ function QuizStage({ item, program, progress, onScored, onNext }) {
     setQuestions(null); setAnswers({}); setResult(null); setError('');
     supabase.from('tests').select('id,questions').eq('id', item.test_id).maybeSingle().then(({ data, error: err }) => {
       if (err || !data || !Array.isArray(data.questions)) { setError('Test yuklanmadi.'); return; }
-      const supported = data.questions.filter((q) => q.type !== 'matching');
-      setSkipped(data.questions.length - supported.length);
-      setQuestions(supported);
+      setQuestions(data.questions);
     });
   }, [item.test_id]);
   useEffect(load, [load]);
 
   const total = useMemo(() => (questions ? getQuestionCount(questions) : 0), [questions]);
-  const answered = questions ? questions.filter((q) => answers[q.id] !== undefined && String(answers[q.id]).trim() !== '').length : 0;
+  const answered = questions ? questions.reduce((sum, q) => {
+    if (q.type === 'matching' && Array.isArray(q.pairs)) {
+      return sum + q.pairs.filter((pair) => answers[q.id]?.[pair.id] !== undefined).length;
+    }
+    const value = answers[q.id];
+    return sum + (value !== undefined && String(value).trim() !== '' ? 1 : 0);
+  }, 0) : 0;
 
   async function submit() {
     setBusy(true); setError('');
@@ -102,7 +105,6 @@ function QuizStage({ item, program, progress, onScored, onNext }) {
           <span className="cp-soft">{typeof best === 'number' ? `Eng yaxshi natijangiz: ${best}% (${progress[item.id].attempts} urinish)` : 'Hali urinmagansiz'}</span>
         </div>
       )}
-      {skipped > 0 && !result && <p className="cp-soft" style={{ fontSize: 13 }}>Moslashtirish turidagi {skipped} ta savol bu yerda hisobga olinmaydi.</p>}
       {result && (
         <div className={`cp-result ${result.passed ? 'pass' : 'fail'}`} role="status">
           <b>{result.score}%</b>
@@ -115,7 +117,30 @@ function QuizStage({ item, program, progress, onScored, onNext }) {
         return (
           <div className="cp-q" key={q.id}>
             <h4><span className="cp-soft">{qi + 1}. </span>{q.text}</h4>
-            {q.type === 'open' ? (
+            {q.type === 'matching' && Array.isArray(q.pairs) ? (
+              <div style={{ display: 'grid', gap: 9, marginTop: 12 }}>
+                {q.pairs.map((pair, pi) => {
+                  const selected = a?.[pair.id];
+                  return (
+                    <label key={pair.id || pi} style={{ display: 'grid', gap: 7, padding: 10, border: '1px solid var(--cp-rule)', borderRadius: 10 }}>
+                      <span>{pair.text || `Juft ${pi + 1}`}</span>
+                      <select className="cp-input" value={selected ?? ''} disabled={!!result} onChange={(e) => {
+                        const value = e.target.value;
+                        setAnswers((previous) => {
+                          const nextAnswer = { ...(previous[q.id] || {}) };
+                          if (value === '') delete nextAnswer[pair.id]; else nextAnswer[pair.id] = Number(value);
+                          return { ...previous, [q.id]: nextAnswer };
+                        });
+                      }}>
+                        <option value="">Mos javobni tanlang</option>
+                        {(q.options || []).map((option, oi) => <option key={oi} value={oi}>{option}</option>)}
+                      </select>
+                      {result && selected !== pair.correct && <small className="cp-soft">To‘g‘ri javob: {q.options?.[pair.correct] || '—'}</small>}
+                    </label>
+                  );
+                })}
+              </div>
+            ) : q.type === 'open' ? (
               <input className="cp-input" value={a || ''} disabled={!!result} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} placeholder="Javobingizni yozing" aria-label={`${qi + 1}-savol javobi`} />
             ) : (
               (q.options || []).map((opt, oi) => {
@@ -140,8 +165,8 @@ function QuizStage({ item, program, progress, onScored, onNext }) {
           </>
         ) : (
           <>
-            <span className="cp-soft">{answered}/{questions.length} javob berildi</span>
-            <button type="button" className="cp-btn primary" disabled={busy || answered === 0} onClick={() => { if (answered < questions.length && !window.confirm('Hamma savolga javob berilmadi. Baribir topshirasizmi?')) return; submit(); }}>
+            <span className="cp-soft">{answered}/{total} javob berildi</span>
+            <button type="button" className="cp-btn primary" disabled={busy || answered === 0} onClick={() => { if (answered < total && !window.confirm('Hamma savolga javob berilmadi. Baribir topshirasizmi?')) return; submit(); }}>
               {busy ? 'Tekshirilmoqda…' : exam ? 'Imtihonni topshirish' : 'Javoblarni tekshirish'}
             </button>
           </>
