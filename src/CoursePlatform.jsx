@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import { Award, CheckCircle2, Search, XCircle } from 'lucide-react';
 import { supabase } from './supabaseClient.js';
 import { NavContext } from './App.jsx';
-import { formatDate, useCatalog, useProgram } from './course/cp-data.js';
+import { enroll, formatDate, useCatalog, useProgram } from './course/cp-data.js';
 import { CpRoot } from './course/ui.jsx';
 import CourseHome from './course/CourseHome.jsx';
 import CourseDetail from './course/CourseDetail.jsx';
@@ -69,6 +69,15 @@ export default function CoursePlatform({ session, profile, categories, isAdmin, 
   const goHome = () => setView({ mode: 'home', programId: null, startItemId: null });
   const open = (id) => { setView({ mode: 'detail', programId: id, startItemId: null }); pushNav(goHome); };
 
+  // Kartadagi "Boshlash": kursga yozib, to'g'ridan-to'g'ri o'quv oynasini ochadi
+  const startProgram = async (id) => {
+    if (!userId) { onRequireAccount?.(); return; }
+    try { if (!catalog.enrollments[id]) await enroll(id); } catch { open(id); return; }
+    setView({ mode: 'player', programId: id, startItemId: null });
+    pushNav(goHome);
+    pushNav(() => setView({ mode: 'detail', programId: id, startItemId: null }));
+  };
+
   useEffect(() => { onModeChange?.(view.mode); }, [view.mode, onModeChange]);
   useEffect(() => () => onModeChange?.('home'), [onModeChange]);
 
@@ -108,7 +117,7 @@ export default function CoursePlatform({ session, profile, categories, isAdmin, 
         <VerifyCertificate initialCode={verifyCode} onClose={() => { setVerifyCode(null); }} />
       )}
       <CourseHome session={session} catalog={catalog} categories={categories} isAdmin={isAdmin}
-        onOpen={open} onOpenLegacy={onOpenLegacy} onRequireAccount={onRequireAccount}
+        onOpen={open} onStart={startProgram} onOpenLegacy={onOpenLegacy} onRequireAccount={onRequireAccount}
         onOpenTasks={onOpenTasks} learningTaskComplete={learningTaskComplete}
         onCreate={() => { setView({ mode: 'builder', programId: null, startItemId: null }); pushNav(goHome); }} />
     </>

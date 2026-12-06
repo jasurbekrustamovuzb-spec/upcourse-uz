@@ -509,56 +509,31 @@ export function ProfileView({ session, profile, authLoading, pausedTests, onResu
       {!!pausedTests?.length && <Suspense fallback={null}><PausedTestsPanel attempts={pausedTests} placement="profile" onResume={onResumePausedTest} onVisibilityChange={onPausedTestVisibilityChange} /></Suspense>}
       <Suspense fallback={null}><LearningDashboard session={session} /></Suspense>
       <SectionHeading eyebrow="Mening hisobim" title="Mening kurs va testlarim" />
-      <div className="grid sm:grid-cols-2 gap-4">
-        <button onClick={() => goSubTab('kurslar')} className="flex items-center justify-between p-5 rounded-sm text-left transition-transform hover:-translate-y-0.5" style={{ background: C.surface, border: `1px solid ${C.rule}` }}>
-          <div className="flex items-center gap-3">
-            <BookOpen size={20} style={{ color: C.gold }} />
-            <div>
-              <div className="font-medium text-base" style={{ ...fontBody, color: C.ink }}>Mening mavzularim</div>
-              <div className="text-xs" style={{ ...fontMono, color: C.inkSoft }}>{myCourses.length} ta</div>
-            </div>
-          </div>
-          <ChevronRight size={16} style={{ color: C.gold }} />
-        </button>
-        <button onClick={() => goSubTab('testlar')} className="flex items-center justify-between p-5 rounded-sm text-left transition-transform hover:-translate-y-0.5" style={{ background: C.surface, border: `1px solid ${C.rule}` }}>
-          <div className="flex items-center gap-3">
-            <ListChecks size={20} style={{ color: C.gold }} />
-            <div>
-              <div className="font-medium text-base" style={{ ...fontBody, color: C.ink }}>Mening testlarim</div>
-              <div className="text-xs" style={{ ...fontMono, color: C.inkSoft }}>{myTests.length} ta</div>
-            </div>
-          </div>
-          <ChevronRight size={16} style={{ color: C.gold }} />
-        </button>
-        <button onClick={() => goSubTab('shared')} className="flex items-center justify-between p-5 rounded-sm text-left transition-transform hover:-translate-y-0.5" style={{ background: C.surface, border: `1px solid ${C.rule}` }}>
-          <div className="flex items-center gap-3">
-            <Inbox size={20} style={{ color: C.gold }} />
-            <div>
-              <div className="font-medium text-base" style={{ ...fontBody, color: C.ink }}>Do‘stlar ulashganlari</div>
-              <div className="text-xs" style={{ ...fontMono, color: C.inkSoft }}>Kelgan mavzu va testlar</div>
-            </div>
-          </div>
-          <ChevronRight size={16} style={{ color: C.gold }} />
-        </button>
-        <button onClick={() => goSubTab('jamoaviy-savollar')} className="flex items-center justify-between p-5 rounded-sm text-left transition-transform hover:-translate-y-0.5" style={{ background: C.surface, border: `1px solid ${C.rule}` }}>
-          <div className="flex items-center gap-3">
-            <Users size={20} style={{ color: C.gold }} />
-            <div>
-              <div className="font-medium text-base" style={{ ...fontBody, color: C.ink }}>Jamoaviy jang savollari</div>
-              <div className="text-xs" style={{ ...fontMono, color: C.inkSoft }}>Saqlangan savol-javob toʻplamlari</div>
-            </div>
-          </div>
-          <ChevronRight size={16} style={{ color: C.gold }} />
-        </button>        <button onClick={() => goSubTab('kolleksiya')} className="flex items-center justify-between p-5 rounded-sm text-left transition-transform hover:-translate-y-0.5" style={{ background: C.surface, border: `1px solid ${C.rule}` }}>
-          <div className="flex items-center gap-3">
-            <Award size={20} style={{ color: C.gold }} />
-            <div>
-              <div className="font-medium text-base" style={{ ...fontBody, color: C.ink }}>Kolleksiyalar</div>
-              <div className="text-xs" style={{ ...fontMono, color: C.inkSoft }}>Yigʻgan nishonlaringiz</div>
-            </div>
-          </div>
-          <ChevronRight size={16} style={{ color: C.gold }} />
-        </button>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {[
+          { key: 'kurslar', Icon: BookOpen, hue: 205, title: 'Mening mavzularim', sub: `${myCourses.length} ta` },
+          { key: 'testlar', Icon: ListChecks, hue: 265, title: 'Mening testlarim', sub: `${myTests.length} ta` },
+          { key: 'shared', Icon: Inbox, hue: 165, title: 'Do‘stlar ulashganlari', sub: 'Kelgan mavzu va testlar' },
+          { key: 'jamoaviy-savollar', Icon: Users, hue: 235, title: 'Jamoaviy jang savollari', sub: 'Saqlangan savol-javob toʻplamlari' },
+          { key: 'kolleksiya', Icon: Award, hue: 38, title: 'Kolleksiyalar', sub: 'Yigʻgan nishonlaringiz' },
+        ].map(({ key, Icon, hue, title, sub }, index, list) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => goSubTab(key)}
+            className={`flex items-center gap-3 p-3.5 rounded-2xl text-left transition-transform hover:-translate-y-0.5 min-w-0${list.length % 2 === 1 && index === list.length - 1 ? ' sm:col-span-2' : ''}`}
+            style={{ background: C.surface, border: `1px solid ${C.rule}` }}
+          >
+            <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: `linear-gradient(145deg, hsl(${hue} 80% 60%), hsl(${hue + 28} 75% 50%))` }}>
+              <Icon size={21} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-[15px] leading-snug" style={{ ...fontBody, color: C.ink }}>{title}</span>
+              <span className="block text-xs mt-0.5 truncate" style={{ ...fontBody, color: C.inkSoft }}>{sub}</span>
+            </span>
+            <ChevronRight size={16} className="flex-shrink-0" style={{ color: C.gold }} />
+          </button>
+        ))}
       </div>
 
       <div className="mt-5">
