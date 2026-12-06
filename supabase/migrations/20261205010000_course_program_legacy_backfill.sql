@@ -107,6 +107,7 @@ declare
   v_author uuid;
   v_questions jsonb;
   v_question jsonb;
+  v_pair jsonb;
   v_input jsonb;
   v_answer text;
   v_expected text;
@@ -136,8 +137,20 @@ begin
 
   for v_question in select value from jsonb_array_elements(v_questions) as q(value)
   loop
-    -- Kurs pleyeridagi moslashtirish savollari hozircha qo‘llanmaydi.
-    if v_question->>'type' = 'matching' then continue; end if;
+    -- Moslashtirishda har bir juftlik alohida ball oladi (sayt imtihonidagi kabi).
+    if v_question->>'type' = 'matching' then
+      if jsonb_typeof(v_question->'pairs') = 'array' then
+        for v_pair in select value from jsonb_array_elements(v_question->'pairs') as p(value)
+        loop
+          v_question_total := v_question_total + 1;
+          v_input := p_answers -> (v_question->>'id') -> (v_pair->>'id');
+          if v_input is not null and jsonb_typeof(v_input) <> 'null' and v_input = v_pair->'correct' then
+            v_correct_total := v_correct_total + 1;
+          end if;
+        end loop;
+      end if;
+      continue;
+    end if;
     v_question_total := v_question_total + 1;
     v_input := p_answers -> (v_question->>'id');
     v_matched := false;

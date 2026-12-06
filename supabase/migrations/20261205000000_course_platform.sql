@@ -106,9 +106,16 @@ returns boolean language sql stable security definer set search_path = public as
     or exists (select 1 from public.course_programs c where c.id = p_program and c.author_id = auth.uid());
 $$;
 
+revoke all on function public.course_is_admin() from public, anon;
+revoke all on function public.course_can_edit(text) from public, anon;
+grant execute on function public.course_is_admin(), public.course_can_edit(text) to authenticated;
+
 drop policy if exists "programs readable" on public.course_programs;
-create policy "programs readable" on public.course_programs for select
-  using (status = 'approved' or author_id = auth.uid() or public.course_is_admin());
+drop policy if exists "approved programs public read" on public.course_programs;
+create policy "approved programs public read" on public.course_programs for select to anon
+  using (status = 'approved');
+create policy "programs readable" on public.course_programs for select to authenticated
+  using (status = 'approved' or author_id = (select auth.uid()) or public.course_is_admin());
 
 drop policy if exists "programs insert own" on public.course_programs;
 create policy "programs insert own" on public.course_programs for insert to authenticated
@@ -268,6 +275,9 @@ language sql stable security definer set search_path = public as $$
     from public.course_programs c where c.status = 'approved';
 $$;
 
+revoke all on function public.course_enroll(text), public.course_track_item(text, int, boolean),
+  public.course_record_score(text, int), public.course_issue_certificate(text, text) from public, anon;
+revoke all on function public.course_verify_certificate(text), public.course_program_stats() from public;
 grant execute on function public.course_enroll(text), public.course_track_item(text, int, boolean),
   public.course_record_score(text, int), public.course_issue_certificate(text, text) to authenticated;
 grant execute on function public.course_verify_certificate(text), public.course_program_stats() to anon, authenticated;
