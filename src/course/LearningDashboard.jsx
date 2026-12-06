@@ -6,7 +6,6 @@ import { CpRoot } from './ui.jsx';
 import { CertificateSheet, CertificateActions } from './Certificate.jsx';
 import './home.css';
 
-const HUES = [205, 265, 165, 235, 95, 185];
 export const OPEN_PROGRAM_KEY = 'upcourse_open_program';
 export function requestOpenProgram(id) {
   try { sessionStorage.setItem(OPEN_PROGRAM_KEY, id); } catch { /* ixtiyoriy */ }
@@ -57,15 +56,15 @@ export default function LearningDashboard({ session }) {
       <section aria-labelledby="cp-learning" style={{ display: 'grid', gap: 14, marginBottom: 22 }}>
         <h3 id="cp-learning" className="ch-h lp-title">Mening o‘qishim</h3>
         <div className="lp-stats">
-          <div className="lp-stat" style={{ '--h': 205 }}><span className="lp-ic"><BookOpenCheck size={20} /></span><span><b>{data.lessonsDone}</b><small>tugatilgan qism</small></span></div>
-          <div className="lp-stat" style={{ '--h': 265 }}><span className="lp-ic"><Clock3 size={20} /></span><span><b>{formatMinutes(data.minutes)}</b><small>o‘qishga sarflangan vaqt</small></span></div>
-          <div className="lp-stat" style={{ '--h': 165 }}><span className="lp-ic"><Target size={20} /></span><span><b>{data.avg == null ? '—' : `${data.avg}%`}</b><small>testlar o‘rtacha bali</small></span></div>
-          <div className="lp-stat" style={{ '--h': 38 }}><span className="lp-ic"><Award size={20} /></span><span><b>{data.certs.length}</b><small>sertifikat · {finished} kurs tugagan</small></span></div>
+          <div className="lp-stat"><span className="lp-ic"><BookOpenCheck size={20} /></span><span><b>{data.lessonsDone}</b><small>tugatilgan qism</small></span></div>
+          <div className="lp-stat"><span className="lp-ic"><Clock3 size={20} /></span><span><b>{formatMinutes(data.minutes)}</b><small>o‘qishga sarflangan vaqt</small></span></div>
+          <div className="lp-stat"><span className="lp-ic"><Target size={20} /></span><span><b>{data.avg == null ? '—' : `${data.avg}%`}</b><small>testlar o‘rtacha bali</small></span></div>
+          <div className="lp-stat"><span className="lp-ic"><Award size={20} /></span><span><b>{data.certs.length}</b><small>sertifikat · {finished} kurs tugagan</small></span></div>
         </div>
         {active.length > 0 ? (
           <div className="lp-list">
             {active.slice(0, 4).map((r, i) => (
-              <button key={r.id} type="button" className="lp-row" style={{ '--h': HUES[i % HUES.length] }} onClick={() => requestOpenProgram(r.id)}>
+              <button key={r.id} type="button" className="lp-row" onClick={() => requestOpenProgram(r.id)}>
                 <span className="sq">{monogram(r.title)}</span>
                 <span className="t">
                   <strong>{r.title}</strong>
@@ -83,7 +82,7 @@ export default function LearningDashboard({ session }) {
             <span className="lp-sub">Sertifikatlarim</span>
             {data.certs.map((c) => (
               <div key={c.code} className="lp-cert">
-                <button type="button" className="lp-row" style={{ '--h': 38 }} onClick={() => setOpenCert(openCert === c.code ? null : c.code)} aria-expanded={openCert === c.code}>
+                <button type="button" className="lp-row" onClick={() => setOpenCert(openCert === c.code ? null : c.code)} aria-expanded={openCert === c.code}>
                   <span className="sq"><Award size={22} /></span>
                   <span className="t"><strong style={{ whiteSpace: 'normal' }}>{c.program_title}</strong><small>{formatDate(c.issued_at)} · {c.score}% · {c.code}</small></span>
                   <ChevronRight size={18} style={{ transform: openCert === c.code ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }} aria-hidden="true" />

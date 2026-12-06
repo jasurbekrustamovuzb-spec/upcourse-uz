@@ -42,5 +42,10 @@ export function useTopicMastery(userId) {
     commit({ ...ref.current, [id]: ref.current[id] === 2 ? 1 : 2 });
   }, [commit]);
 
-  return { map, markSeen, toggleDone };
+  const setMastery = useCallback((id, value) => {
+    if (!id) return;
+    commit({ ...ref.current, [id]: value });
+  }, [commit]);
+
+  return { map, markSeen, toggleDone, setMastery };
 }

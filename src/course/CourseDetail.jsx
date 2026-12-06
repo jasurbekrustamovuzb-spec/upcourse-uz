@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { ArrowLeft, Award, BarChart3, CheckCircle2, ClipboardCheck, Clock3, Languages, Loader2, Pencil, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, CheckCircle2, ClipboardCheck, Clock3, Languages, ListChecks, Loader2, Pencil, Share2, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { AuthorLine, buildShareUrl, shareItem } from '../App.jsx';
+import { bannerWideFor } from './banners.js';
+import './home.css';
 import { supabase } from '../supabaseClient.js';
 import { LANGUAGES, LEVELS, enroll, formatMinutes, sortItems, toList } from './cp-data.js';
-import { CpRoot, Pips, ProgressBar, accentGradient } from './ui.jsx';
+import { CpRoot } from './ui.jsx';
 import Syllabus from './Syllabus.jsx';
 
 export default function CourseDetail({ data, session, isAdmin, categories, onBack, onStart, onEdit, onChanged, onRequireAccount }) {
@@ -53,84 +56,93 @@ export default function CourseDetail({ data, session, isAdmin, categories, onBac
     if (err) setMessage(err.message); else { onChanged?.(); onBack(); }
   }
 
+  const manage = isOwner || isAdmin;
+  const lessonCount = items.filter((i) => i.kind === 'lesson').length;
+  const quizCount = items.filter((i) => i.kind === 'quiz').length;
   return (
     <CpRoot>
-      <button type="button" className="cp-btn sm" onClick={onBack} style={{ marginBottom: 12 }}><ArrowLeft size={15} /> Barcha kurslar</button>
-      <header className="cp-banner" style={{ background: accentGradient(program.accent) }}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {category && <span className="cp-tag" style={{ background: 'rgba(255,255,255,.16)', color: '#fff' }}>{category}</span>}
-          {program.status !== 'approved' && <span className="cp-tag warn">{program.status === 'pending' ? 'Tekshirilmoqda' : 'Maxfiy'}</span>}
+      <button type="button" className="ch-pill" onClick={onBack} style={{ marginBottom: 12 }}><ArrowLeft size={15} /> Orqaga</button>
+      <header className="sp-head">
+        <div className="ch-banner" style={{ backgroundImage: `url("${bannerWideFor(program.accent, program.title)}")` }} />
+        <div className="shade" />
+        <div className="ch-banner-tools">
+          <button type="button" className="ch-icon-btn glass" aria-label="Kursni ulashish" title="Ulashish" onClick={() => shareItem(buildShareUrl({ kurs: program.id }), program.title, program.subtitle || program.title)}><Share2 size={16} /></button>
+          {manage && <button type="button" className="ch-icon-btn glass" aria-label="Kursni tahrirlash" title="Tahrirlash" onClick={onEdit}><Pencil size={16} /></button>}
+          {manage && <button type="button" className="ch-icon-btn glass danger" aria-label="Kursni o‘chirish" title="O‘chirish" disabled={busy} onClick={remove}><Trash2 size={16} /></button>}
         </div>
-        <h1 className="cp-display">{program.title}</h1>
-        {program.subtitle && <p>{program.subtitle}</p>}
-        <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 16, fontSize: 14 }}>
-          <span style={{ display: 'inline-flex', gap: 7, alignItems: 'center' }}><Pips level={program.level} /> {level.label}</span>
-          <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Clock3 size={15} /> {formatMinutes(summary.minutes)}</span>
-          <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><BarChart3 size={15} /> {modules.length} modul, {items.length} qism</span>
-          <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Languages size={15} /> {LANGUAGES[program.language] || program.language}</span>
+        <div className="sp-title">
+          <div className="sp-chips">
+            {category && <span>{category}</span>}
+            <span>{level.label}</span>
+            <span><Clock3 size={13} /> {formatMinutes(summary.minutes)}</span>
+            {program.status !== 'approved' && <span>{program.status === 'pending' ? 'Tekshirilmoqda' : 'Maxfiy'}</span>}
+          </div>
+          <h1 className="ch-h">{program.title}</h1>
         </div>
       </header>
 
-      <div className="cp-detail">
-        <div style={{ display: 'grid', gap: 26, minWidth: 0 }}>
-          {program.description && (
-            <section className="cp-section"><h3 className="cp-display">Kurs haqida</h3><p style={{ margin: 0, lineHeight: 1.7, maxWidth: '68ch', whiteSpace: 'pre-line' }}>{program.description}</p></section>
-          )}
+      <div className="sp-grid">
+        <div className="sp-col">
+          <section className="sp-card" aria-labelledby="cd-about">
+            <h3 id="cd-about" className="ch-h">Kurs haqida</h3>
+            {(program.description || program.subtitle) && <p>{program.description || program.subtitle}</p>}
+            <div className="ch-meta">
+              <span><BookOpen size={13} /> {lessonCount} dars</span>
+              {quizCount > 0 && <span><ListChecks size={13} /> {quizCount} test</span>}
+              {hasExam && <span><ClipboardCheck size={13} /> Yakuniy imtihon</span>}
+              <span><Languages size={13} /> {LANGUAGES[program.language] || program.language}</span>
+            </div>
+            {program.author_id && <div className="sp-owner"><AuthorLine authorId={program.author_id} className="text-sm" /></div>}
+          </section>
           {outcomes.length > 0 && (
-            <section className="cp-section"><h3 className="cp-display">Nimani o‘rganasiz</h3>
-              <div className="cp-panel cp-outcomes">{outcomes.map((o, i) => <div key={i}><CheckCircle2 size={18} /><span>{o}</span></div>)}</div>
+            <section className="sp-card"><h3 className="ch-h">Nimani o‘rganasiz</h3>
+              <div className="sp-topics">{outcomes.map((o, i) => <div className="sp-info" key={i}><CheckCircle2 size={18} /><span>{o}</span></div>)}</div>
             </section>
           )}
-          <section className="cp-section"><h3 className="cp-display">Kurs rejasi (sillabus)</h3>
-            {tree.length ? <Syllabus modules={tree} progress={progress} openAll={tree.length <= 3} /> : <div className="cp-empty cp-soft">Bu kursga hali modul qo‘shilmagan.</div>}
+          <section className="sp-card"><h3 className="ch-h">Kurs rejasi</h3>
+            {tree.length ? <Syllabus modules={tree} progress={progress} openAll={tree.length <= 3} /> : <div className="cp-soft">Bu kursga hali dars qo‘shilmagan.</div>}
           </section>
           {(requirements.length > 0 || program.audience) && (
-            <section className="cp-section"><h3 className="cp-display">Kimlar uchun va talablar</h3>
-              <div className="cp-panel" style={{ padding: 18, display: 'grid', gap: 10, lineHeight: 1.55 }}>
-                {program.audience && <div><strong>Kursga mos o‘quvchi: </strong>{program.audience}</div>}
-                {requirements.length > 0 && <div><strong>Boshlashdan oldin:</strong><ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>{requirements.map((r, i) => <li key={i}>{r}</li>)}</ul></div>}
-              </div>
+            <section className="sp-card"><h3 className="ch-h">Kimlar uchun va talablar</h3>
+              {program.audience && <p><b>Kursga mos o‘quvchi: </b>{program.audience}</p>}
+              {requirements.length > 0 && <div><b>Boshlashdan oldin:</b><ul style={{ margin: '6px 0 0', paddingLeft: 20, lineHeight: 1.6 }}>{requirements.map((r, i) => <li key={i}>{r}</li>)}</ul></div>}
             </section>
           )}
-          <section className="cp-section"><h3 className="cp-display">Muallif</h3><div className="cp-panel" style={{ padding: 16 }}><strong>{program.author || 'Muallif ko‘rsatilmagan'}</strong></div></section>
         </div>
 
-        <aside className="cp-aside">
-          <div className="cp-panel cp-aside-card">
+        <aside className="sp-aside">
+          <div className="sp-card">
             {enrolled ? (
-              <div style={{ display: 'grid', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 650 }}><span>Sizning progressingiz</span><span className="cp-mono">{summary.percent}%</span></div>
-                <ProgressBar value={summary.percent} />
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}><span>Sizning natijangiz</span><span>{summary.percent}%</span></div>
+                <div className="ch-bar2"><i style={{ width: `${summary.percent}%` }} /></div>
                 <small className="cp-soft">{summary.done} / {summary.total} qism tugagan{summary.minutesLeft > 0 ? ` · taxminan ${formatMinutes(summary.minutesLeft)} qoldi` : ''}</small>
-                {summary.avgScore != null && <small className="cp-soft">Testlar bo‘yicha o‘rtacha ball: <b>{summary.avgScore}%</b></small>}
-              </div>
+                {summary.avgScore != null && <small className="cp-soft">Testlar o‘rtacha bali: <b>{summary.avgScore}%</b></small>}
+              </>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Users size={18} /> <span className="cp-soft">Kurs bepul. Yozilganingizdan so‘ng progress saqlanadi.</span></div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Users size={18} /> <span className="cp-soft">Kurs bepul. Boshlaganingizdan so‘ng natijangiz saqlanadi.</span></div>
             )}
-            <button type="button" className="cp-btn primary block" onClick={start} disabled={busy || items.length === 0}>
-              {busy ? 'Kuting…' : summary.allDone ? 'Qayta ko‘rish va sertifikat' : enrolled ? 'Davom etish' : 'Kursni boshlash'}
+            <button type="button" className="ch-go" onClick={start} disabled={busy || items.length === 0}>
+              {busy ? 'Kuting…' : summary.allDone ? 'Qayta ko‘rish' : enrolled ? 'Davom etish' : 'Kursni boshlash'}
             </button>
             {message && <div className="cp-error" role="alert">{message}</div>}
-            <div className="cp-rules">
+            <div className="sp-rows">
               <div><span>Darslar</span><b>{summary.lessons}</b></div>
-              <div><span>Testlar</span><b>{items.filter((i) => i.kind === 'quiz').length}</b></div>
+              <div><span>Testlar</span><b>{quizCount}</b></div>
               <div><span>Yakuniy imtihon</span><b>{hasExam ? 'Bor' : 'Yo‘q'}</b></div>
               <div><span>O‘tish bali</span><b>{program.pass_score}%</b></div>
             </div>
             {program.certificate_enabled && (
-              <div style={{ display: 'flex', gap: 10, fontSize: 14, lineHeight: 1.45 }}>
-                <Award size={20} style={{ flex: 'none', color: 'var(--cp-gold)' }} />
-                <span>Sertifikat uchun: barcha darslarni tugating{hasExam ? ' va yakuniy imtihondan' : ''}{' '}<b>{program.pass_score}%</b> dan yuqori ball bilan o‘ting.</span>
-              </div>
+              <div className="sp-info"><Award size={18} /><span>Sertifikat uchun barcha darslarni tugating{hasExam ? ' va yakuniy imtihondan' : ''} <b>{program.pass_score}%</b> dan yuqori ball bilan o‘ting.</span></div>
             )}
           </div>
-          {(isOwner || isAdmin) && (
-            <div className="cp-panel cp-aside-card" style={{ marginTop: 12 }}>
+          {manage && (
+            <div className="sp-card">
               <strong style={{ display: 'flex', gap: 8, alignItems: 'center' }}><ShieldCheck size={17} /> Boshqaruv</strong>
-              <button type="button" className="cp-btn sm" onClick={onEdit}><Pencil size={14} /> Kursni tahrirlash</button>
-              {isAdmin && program.status !== 'approved' && <button type="button" className="cp-btn sm gold" disabled={busy} onClick={() => setStatus('approved')}><ClipboardCheck size={14} /> Tasdiqlash</button>}
-              {isAdmin && program.status === 'approved' && <button type="button" className="cp-btn sm" disabled={busy} onClick={() => setStatus('pending')}>Tasdiqni qaytarish</button>}
-              <button type="button" className="cp-btn sm danger" disabled={busy} onClick={remove}><Trash2 size={14} /> O‘chirish</button>
+              <button type="button" className="ch-pill" onClick={onEdit}><Pencil size={14} /> Kursni tahrirlash</button>
+              {isAdmin && program.status !== 'approved' && <button type="button" className="ch-pill main" disabled={busy} onClick={() => setStatus('approved')}><ClipboardCheck size={14} /> Tasdiqlash</button>}
+              {isAdmin && program.status === 'approved' && <button type="button" className="ch-pill" disabled={busy} onClick={() => setStatus('pending')}>Tasdiqni qaytarish</button>}
+              <button type="button" className="ch-pill" style={{ color: '#A8574E' }} disabled={busy} onClick={remove}><Trash2 size={14} /> O‘chirish</button>
             </div>
           )}
         </aside>

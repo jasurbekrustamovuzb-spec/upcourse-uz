@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, ClipboardCheck, FileQuestion, Loader2, PlayCircle, Plus, Save, Trash2, Wand2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ClipboardCheck, FileQuestion, Loader2, PlayCircle, Plus, Save, Settings2, Trash2, Wand2 } from 'lucide-react';
 import { supabase } from '../supabaseClient.js';
-import { ACCENTS, KIND_LABEL, LANGUAGES, LEVELS, sortItems, toList } from './cp-data.js';
-import { CpRoot, accentGradient } from './ui.jsx';
+import { KIND_LABEL, LANGUAGES, LEVELS, sortItems, toList } from './cp-data.js';
+import { BANNERS, bannerKeyOf, guessBannerKey } from './banners.js';
+import { CpRoot } from './ui.jsx';
+import './home.css';
 
 const uid = () => Math.random().toString(36).slice(2, 15).padEnd(13, '0');
 const escapeLike = (v) => v.replace(/[\\%_]/g, '\\$&');
@@ -45,9 +47,10 @@ function Picker({ kind, userId, onPick }) {
 export default function CourseBuilder({ programId, session, profile, categories, isAdmin, onBack, onSaved }) {
   const userId = session.user.id;
   const [loading, setLoading] = useState(!!programId);
-  const [f, setF] = useState({ title: '', subtitle: '', description: '', category_id: '', level: 'beginner', language: 'uz', accent: 'green', audience: '', pass_score: 70, certificate_enabled: true, outcomes: '', requirements: '', status: 'private' });
+  const [f, setF] = useState({ title: '', subtitle: '', description: '', category_id: '', level: 'beginner', language: 'uz', accent: '', audience: '', pass_score: 70, certificate_enabled: true, outcomes: '', requirements: '', status: 'private' });
   const [mods, setMods] = useState([{ id: uid(), title: '1-modul', description: '', items: [] }]);
   const [picker, setPicker] = useState(null); // {modId, kind}
+  const [quick, setQuick] = useState(null); // {modId, title, content, video}
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (patch) => setF((s) => ({ ...s, ...patch }));
@@ -73,6 +76,24 @@ export default function CourseBuilder({ programId, session, profile, categories,
     patchMod(modId, { items: [...mods.find((m) => m.id === modId).items, { id: uid(), kind, course_id: kind === 'lesson' ? row.id : null, test_id: kind === 'lesson' ? null : row.id, title: row.title, duration_min: kind === 'lesson' ? 10 : kind === 'exam' ? 30 : 10 }] });
     setPicker(null);
   };
+  async function createQuickLesson() {
+    const title = (quick?.title || '').trim();
+    const content = (quick?.content || '').trim();
+    const video = (quick?.video || '').trim();
+    if (title.length < 3) { setError('Dars nomini kiriting (kamida 3 belgi).'); return; }
+    if (!content && !video) { setError('Dars matnini yozing yoki video havolasini qo‘ying.'); return; }
+    setError(''); setBusy(true);
+    try {
+      const row = {
+        id: uid(), category_id: f.category_id || null, title, summary: '', content: content || title, video_url: video || null,
+        author: [profile?.firstName, profile?.lastName].filter(Boolean).join(' '), author_id: userId, status: isAdmin ? 'approved' : 'pending',
+      };
+      const ins = await supabase.from('courses').insert(row);
+      if (ins.error) throw ins.error;
+      addItem(quick.modId, { id: row.id, title }, 'lesson');
+      setQuick(null);
+    } catch (e) { setError(e?.message || 'Darsni saqlab bo‘lmadi'); } finally { setBusy(false); }
+  }
   async function fillFromCategory() {
     if (!f.category_id) { setError('Avval sohani tanlang.'); return; }
     const { data } = await supabase.from('courses').select('id,title,status').eq('category_id', f.category_id).eq('status', 'approved').order('title');
@@ -89,7 +110,7 @@ export default function CourseBuilder({ programId, session, profile, categories,
     setBusy(true);
     try {
       const id = programId || uid();
-      const row = { id, title: f.title.trim(), subtitle: f.subtitle.trim(), description: f.description.trim(), category_id: f.category_id || null, level: f.level, language: f.language, accent: f.accent, audience: f.audience.trim(), pass_score: Math.min(100, Math.max(1, Number(f.pass_score) || 70)), certificate_enabled: f.certificate_enabled, outcomes: lines(f.outcomes), requirements: lines(f.requirements), status, updated_at: new Date().toISOString() };
+      const row = { id, title: f.title.trim(), subtitle: f.subtitle.trim(), description: f.description.trim(), category_id: f.category_id || null, level: f.level, language: f.language, accent: bannerKeyOf(f.accent) ? f.accent : `img:${guessBannerKey(f.title)}`, audience: f.audience.trim(), pass_score: Math.min(100, Math.max(1, Number(f.pass_score) || 70)), certificate_enabled: f.certificate_enabled, outcomes: lines(f.outcomes), requirements: lines(f.requirements), status, updated_at: new Date().toISOString() };
       if (!programId) Object.assign(row, { author_id: userId, author: [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') });
       const up = await supabase.from('course_programs').upsert(row);
       if (up.error) throw up.error;
@@ -110,80 +131,100 @@ export default function CourseBuilder({ programId, session, profile, categories,
   }
 
   if (loading) return <CpRoot><div className="cp-empty" aria-busy="true"><Loader2 className="animate-spin" style={{ margin: '0 auto' }} /></div></CpRoot>;
+  const total = mods.reduce((n, m) => n + m.items.length, 0);
   return (
     <CpRoot>
-      <button type="button" className="cp-btn sm" onClick={onBack} style={{ marginBottom: 12 }}><ArrowLeft size={15} /> Bekor qilish</button>
-      <h2 className="cp-display" style={{ fontSize: 28, margin: '0 0 14px' }}>{programId ? 'Kursni tahrirlash' : 'Yangi kurs yaratish'}</h2>
-      <div className="cp-builder">
-        <section className="cp-panel" style={{ padding: 16, display: 'grid', gap: 12 }}>
-          <label className="cp-field"><span>Kurs nomi</span><input className="cp-input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Masalan: Ingliz tili grammatikasi: A2 → B1" /></label>
-          <label className="cp-field"><span>Qisqa tavsif (kartada ko‘rinadi)</span><input className="cp-input" value={f.subtitle} onChange={(e) => set({ subtitle: e.target.value })} /></label>
-          <label className="cp-field"><span>Batafsil tavsif</span><textarea className="cp-textarea" value={f.description} onChange={(e) => set({ description: e.target.value })} /></label>
-          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+      <button type="button" className="ch-pill" onClick={onBack} style={{ marginBottom: 12 }}><ArrowLeft size={15} /> Bekor qilish</button>
+      <h2 className="ch-h" style={{ fontSize: 24, margin: '0 0 14px' }}>{programId ? 'Kursni tahrirlash' : 'Yangi kurs'}</h2>
+      <div className="bd-wrap">
+        <section className="bd-card">
+          <label className="cp-field"><span>Kurs nomi</span><input className="cp-input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Masalan: Ingliz tili: A2 → B1" /></label>
+          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
             <label className="cp-field"><span>Soha</span><select className="cp-select" value={f.category_id} onChange={(e) => set({ category_id: e.target.value })}><option value="">Tanlanmagan</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-            <label className="cp-field"><span>Daraja</span><select className="cp-select" value={f.level} onChange={(e) => set({ level: e.target.value })}>{Object.entries(LEVELS).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}</select></label>
-            <label className="cp-field"><span>Til</span><select className="cp-select" value={f.language} onChange={(e) => set({ language: e.target.value })}>{Object.entries(LANGUAGES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-            <label className="cp-field"><span>O‘tish bali (%)</span><input className="cp-input" type="number" min={1} max={100} value={f.pass_score} onChange={(e) => set({ pass_score: e.target.value })} /></label>
+            <label className="cp-field"><span>Qisqa tavsif</span><input className="cp-input" value={f.subtitle} onChange={(e) => set({ subtitle: e.target.value })} placeholder="Kartada ko‘rinadi" /></label>
           </div>
-          <div className="cp-field"><span>Rang</span>
-            <div style={{ display: 'flex', gap: 10 }}>{Object.keys(ACCENTS).map((k) => (
-              <button key={k} type="button" aria-label={`${k} rangi`} aria-pressed={f.accent === k} onClick={() => set({ accent: k })} style={{ width: 38, height: 38, borderRadius: 10, border: f.accent === k ? '3px solid var(--cp-gold)' : '1px solid var(--cp-rule)', background: accentGradient(k) }} />
-            ))}</div>
+          <div className="cp-field"><span>Banner rasmi</span>
+            <div className="bd-banners" role="group" aria-label="Banner tanlash">
+              {BANNERS.map((b) => (
+                <button key={b.key} type="button" className="bd-banner" aria-pressed={bannerKeyOf(f.accent) === b.key} onClick={() => set({ accent: `img:${b.key}` })}>
+                  <i style={{ backgroundImage: `url("${b.src}")` }} /><span>{b.label}</span>
+                </button>
+              ))}
+            </div>
+            {!bannerKeyOf(f.accent) && <small className="cp-soft">Tanlamasangiz, kurs nomiga mos banner o‘zi qo‘yiladi.</small>}
           </div>
-          <label className="cp-field"><span>Nimani o‘rganadilar (har qatorda bittadan)</span><textarea className="cp-textarea" value={f.outcomes} onChange={(e) => set({ outcomes: e.target.value })} /></label>
-          <label className="cp-field"><span>Boshlashdan oldin kerak bo‘lgan bilim (har qatorda bittadan)</span><textarea className="cp-textarea" value={f.requirements} onChange={(e) => set({ requirements: e.target.value })} /></label>
-          <label className="cp-field"><span>Kimlar uchun</span><input className="cp-input" value={f.audience} onChange={(e) => set({ audience: e.target.value })} /></label>
-          <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={f.certificate_enabled} onChange={(e) => set({ certificate_enabled: e.target.checked })} style={{ width: 20, height: 20 }} /> Kurs tugagach sertifikat berilsin</label>
+          <details className="bd-more">
+            <summary><Settings2 size={16} /> Qo‘shimcha sozlamalar <ChevronDown size={15} /></summary>
+            <div style={{ display: 'grid', gap: 12 }}>
+              <label className="cp-field"><span>Batafsil tavsif</span><textarea className="cp-textarea" value={f.description} onChange={(e) => set({ description: e.target.value })} /></label>
+              <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+                <label className="cp-field"><span>Daraja</span><select className="cp-select" value={f.level} onChange={(e) => set({ level: e.target.value })}>{Object.entries(LEVELS).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}</select></label>
+                <label className="cp-field"><span>Til</span><select className="cp-select" value={f.language} onChange={(e) => set({ language: e.target.value })}>{Object.entries(LANGUAGES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+                <label className="cp-field"><span>O‘tish bali (%)</span><input className="cp-input" type="number" min={1} max={100} value={f.pass_score} onChange={(e) => set({ pass_score: e.target.value })} /></label>
+              </div>
+              <label className="cp-field"><span>Nimani o‘rganadilar (har qatorda bittadan)</span><textarea className="cp-textarea" value={f.outcomes} onChange={(e) => set({ outcomes: e.target.value })} /></label>
+              <label className="cp-field"><span>Boshlashdan oldin kerak bo‘lgan bilim</span><textarea className="cp-textarea" value={f.requirements} onChange={(e) => set({ requirements: e.target.value })} /></label>
+              <label className="cp-field"><span>Kimlar uchun</span><input className="cp-input" value={f.audience} onChange={(e) => set({ audience: e.target.value })} /></label>
+              <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={f.certificate_enabled} onChange={(e) => set({ certificate_enabled: e.target.checked })} style={{ width: 20, height: 20 }} /> Kurs tugagach sertifikat berilsin</label>
+              <div><button type="button" className="ch-pill" onClick={fillFromCategory} title="Tanlangan sohadagi hamma tasdiqlangan mavzu darsga aylanadi"><Wand2 size={14} /> Sohadagi mavzularni qo‘shish</button></div>
+              <div><button type="button" className="ch-pill" onClick={() => setMods([...mods, { id: uid(), title: `${mods.length + 1}-bo‘lim`, description: '', items: [] }])}><Plus size={14} /> Yangi bo‘lim qo‘shish</button></div>
+            </div>
+          </details>
         </section>
 
-        <section style={{ display: 'grid', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <h3 className="cp-display" style={{ margin: 0, fontSize: 22 }}>Modullar va qismlar</h3>
-            <button type="button" className="cp-btn sm" onClick={fillFromCategory} title="Tanlangan sohadagi hamma tasdiqlangan mavzu darsga aylanadi"><Wand2 size={14} /> Sohadan to‘ldirish</button>
-          </div>
+        <section className="bd-card">
+          <h3 className="ch-h" style={{ margin: 0, fontSize: 18 }}>Darslar <span className="cp-soft" style={{ fontWeight: 500, fontSize: 14 }}>· {total} ta</span></h3>
           {mods.map((m, mi) => (
-            <div className="cp-panel cp-builder-mod" key={m.id}>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input className="cp-input" value={m.title} onChange={(e) => patchMod(m.id, { title: e.target.value })} aria-label={`${mi + 1}-modul nomi`} />
-                <button type="button" className="cp-btn sm" aria-label="Yuqoriga" onClick={() => setMods(move(mods, mi, -1))}><ArrowUp size={14} /></button>
-                <button type="button" className="cp-btn sm" aria-label="Pastga" onClick={() => setMods(move(mods, mi, 1))}><ArrowDown size={14} /></button>
-                <button type="button" className="cp-btn sm danger" aria-label="Modulni o‘chirish" onClick={() => setMods(mods.filter((x) => x.id !== m.id))}><Trash2 size={14} /></button>
-              </div>
+            <div key={m.id} style={{ display: 'grid', gap: 8 }}>
+              {mods.length > 1 && (
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input className="cp-input" value={m.title} onChange={(e) => patchMod(m.id, { title: e.target.value })} aria-label={`${mi + 1}-bo‘lim nomi`} />
+                  <button type="button" className="ch-icon-btn" aria-label="Yuqoriga" onClick={() => setMods(move(mods, mi, -1))}><ArrowUp size={15} /></button>
+                  <button type="button" className="ch-icon-btn" aria-label="Pastga" onClick={() => setMods(move(mods, mi, 1))}><ArrowDown size={15} /></button>
+                  <button type="button" className="ch-icon-btn danger" aria-label="Bo‘limni o‘chirish" onClick={() => setMods(mods.filter((x) => x.id !== m.id))}><Trash2 size={15} /></button>
+                </div>
+              )}
               {m.items.map((it, ii) => (
-                <div className="cp-builder-item" key={it.id}>
-                  <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-                    <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{it.kind === 'lesson' ? <PlayCircle size={16} /> : it.kind === 'exam' ? <ClipboardCheck size={16} /> : <FileQuestion size={16} />}<strong style={{ overflowWrap: 'anywhere' }}>{it.title}</strong><span className="cp-tag">{KIND_LABEL[it.kind]}</span></span>
-                    <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>Davomiyligi (daqiqa)
-                      <input className="cp-input" style={{ width: 90, minHeight: 34, padding: '4px 8px' }} type="number" min={1} value={it.duration_min} onChange={(e) => patchMod(m.id, { items: m.items.map((x) => (x.id === it.id ? { ...x, duration_min: e.target.value } : x)) })} />
-                    </label>
-                  </div>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <button type="button" className="cp-btn sm" aria-label="Yuqoriga" onClick={() => patchMod(m.id, { items: move(m.items, ii, -1) })}><ArrowUp size={14} /></button>
-                    <button type="button" className="cp-btn sm" aria-label="Pastga" onClick={() => patchMod(m.id, { items: move(m.items, ii, 1) })}><ArrowDown size={14} /></button>
-                    <button type="button" className="cp-btn sm danger" aria-label="O‘chirish" onClick={() => patchMod(m.id, { items: m.items.filter((x) => x.id !== it.id) })}><Trash2 size={14} /></button>
-                  </div>
+                <div className="bd-lesson" key={it.id}>
+                  <span className="n">{it.kind === 'lesson' ? <PlayCircle size={17} /> : it.kind === 'exam' ? <ClipboardCheck size={17} /> : <FileQuestion size={17} />}</span>
+                  <span style={{ minWidth: 0 }}><strong>{it.title}</strong><small>{KIND_LABEL[it.kind]}</small></span>
+                  <span className="bd-tools">
+                    <button type="button" className="ch-icon-btn" aria-label="Yuqoriga" onClick={() => patchMod(m.id, { items: move(m.items, ii, -1) })}><ArrowUp size={14} /></button>
+                    <button type="button" className="ch-icon-btn" aria-label="Pastga" onClick={() => patchMod(m.id, { items: move(m.items, ii, 1) })}><ArrowDown size={14} /></button>
+                    <button type="button" className="ch-icon-btn danger" aria-label="O‘chirish" onClick={() => patchMod(m.id, { items: m.items.filter((x) => x.id !== it.id) })}><Trash2 size={14} /></button>
+                  </span>
                 </div>
               ))}
-              {picker?.modId === m.id ? (
+              {quick?.modId === m.id ? (
+                <div className="bd-quick">
+                  <label className="cp-field"><span>Dars nomi</span><input className="cp-input" value={quick.title} onChange={(e) => setQuick({ ...quick, title: e.target.value })} placeholder="Masalan: 1-dars. Kirish" autoFocus /></label>
+                  <label className="cp-field"><span>Dars matni</span><textarea className="cp-textarea" rows={5} value={quick.content} onChange={(e) => setQuick({ ...quick, content: e.target.value })} /></label>
+                  <label className="cp-field"><span>Video havolasi (ixtiyoriy)</span><input className="cp-input" value={quick.video} onChange={(e) => setQuick({ ...quick, video: e.target.value })} placeholder="https://" /></label>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button type="button" className="ch-pill main" disabled={busy} onClick={createQuickLesson}>{busy ? 'Saqlanmoqda…' : 'Darsni qo‘shish'}</button>
+                    <button type="button" className="ch-pill" onClick={() => setQuick(null)}>Bekor qilish</button>
+                  </div>
+                </div>
+              ) : picker?.modId === m.id ? (
                 <div style={{ display: 'grid', gap: 8 }}>
                   <Picker kind={picker.kind} userId={userId} onPick={(row, kind) => addItem(m.id, row, kind || 'lesson')} />
-                  <button type="button" className="cp-btn sm" onClick={() => setPicker(null)}>Yopish</button>
+                  <div><button type="button" className="ch-pill" onClick={() => setPicker(null)}>Yopish</button></div>
                 </div>
               ) : (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="cp-btn sm" onClick={() => setPicker({ modId: m.id, kind: 'lesson' })}><Plus size={14} /> Dars qo‘shish</button>
-                  <button type="button" className="cp-btn sm" onClick={() => setPicker({ modId: m.id, kind: 'test' })}><Plus size={14} /> Test / imtihon qo‘shish</button>
+                <div className="bd-add">
+                  <button type="button" className="ch-pill main" onClick={() => { setPicker(null); setQuick({ modId: m.id, title: '', content: '', video: '' }); }}><Plus size={14} /> Yangi dars</button>
+                  <button type="button" className="ch-pill" onClick={() => setPicker({ modId: m.id, kind: 'lesson' })}>Mavjud mavzudan</button>
+                  <button type="button" className="ch-pill" onClick={() => setPicker({ modId: m.id, kind: 'test' })}>Test / imtihon</button>
                 </div>
               )}
             </div>
           ))}
-          <button type="button" className="cp-btn" onClick={() => setMods([...mods, { id: uid(), title: `${mods.length + 1}-modul`, description: '', items: [] }])}><Plus size={16} /> Modul qo‘shish</button>
         </section>
 
         {error && <div className="cp-error" role="alert">{error}</div>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="cp-btn" disabled={busy} onClick={() => save('private')}><Save size={16} /> Qoralama sifatida saqlash</button>
-          <button type="button" className="cp-btn primary" disabled={busy} onClick={() => save(isAdmin ? 'approved' : 'pending')}>{busy ? 'Saqlanmoqda…' : isAdmin ? 'Saqlash va e’lon qilish' : 'Tekshirishga yuborish'}</button>
+          <button type="button" className="ch-pill" disabled={busy} onClick={() => save('private')}><Save size={15} /> Qoralama</button>
+          <button type="button" className="ch-pill main" disabled={busy} onClick={() => save(isAdmin ? 'approved' : 'pending')}>{busy ? 'Saqlanmoqda…' : isAdmin ? 'Saqlash va e’lon qilish' : 'Tekshirishga yuborish'}</button>
         </div>
       </div>
     </CpRoot>
