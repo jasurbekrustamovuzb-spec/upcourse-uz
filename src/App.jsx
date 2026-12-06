@@ -2344,7 +2344,7 @@ function CoursesView({ profile, courses, categories, updateCourse, deleteCourse,
     return (
       <div>
         <Suspense fallback={<SectionLoading label="Kurslar yuklanmoqda…" compact />}>
-          <CoursePlatform session={session} profile={profile} categories={approvedCategories} isAdmin={isAdmin} onModeChange={setCpMode} onRequireAccount={onRequireAccount} legacyCourses={courses} onOpenLegacy={goCourse} onOpenTasks={onOpenTasks} learningTaskComplete={learningTaskComplete} />
+          <CoursePlatform session={session} profile={profile} categories={approvedCategories} isAdmin={isAdmin} onModeChange={setCpMode} onRequireAccount={onRequireAccount} legacyCourses={courses} onOpenLegacy={goCourse} renameCategory={renameCategory} deleteCategory={deleteCategory} onOpenTasks={onOpenTasks} learningTaskComplete={learningTaskComplete} />
         </Suspense>
         {cpMode === 'home' && (
           <div className="mt-8">

@@ -511,11 +511,11 @@ export function ProfileView({ session, profile, authLoading, pausedTests, onResu
       <SectionHeading eyebrow="Mening hisobim" title="Mening kurs va testlarim" />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {[
-          { key: 'kurslar', Icon: BookOpen, hue: 205, title: 'Mening mavzularim', sub: `${myCourses.length} ta` },
-          { key: 'testlar', Icon: ListChecks, hue: 265, title: 'Mening testlarim', sub: `${myTests.length} ta` },
+          { key: 'kurslar', Icon: BookOpen, hue: 210, title: 'Mening mavzularim', sub: `${myCourses.length} ta` },
+          { key: 'testlar', Icon: ListChecks, hue: 255, title: 'Mening testlarim', sub: `${myTests.length} ta` },
           { key: 'shared', Icon: Inbox, hue: 165, title: 'Do‘stlar ulashganlari', sub: 'Kelgan mavzu va testlar' },
-          { key: 'jamoaviy-savollar', Icon: Users, hue: 235, title: 'Jamoaviy jang savollari', sub: 'Saqlangan savol-javob toʻplamlari' },
-          { key: 'kolleksiya', Icon: Award, hue: 38, title: 'Kolleksiyalar', sub: 'Yigʻgan nishonlaringiz' },
+          { key: 'jamoaviy-savollar', Icon: Users, hue: 230, title: 'Jamoaviy jang savollari', sub: 'Saqlangan savol-javob toʻplamlari' },
+          { key: 'kolleksiya', Icon: Award, hue: 30, title: 'Kolleksiyalar', sub: 'Yigʻgan nishonlaringiz' },
         ].map(({ key, Icon, hue, title, sub }, index, list) => (
           <button
             key={key}
@@ -524,7 +524,7 @@ export function ProfileView({ session, profile, authLoading, pausedTests, onResu
             className={`flex items-center gap-3 p-3.5 rounded-2xl text-left transition-transform hover:-translate-y-0.5 min-w-0${list.length % 2 === 1 && index === list.length - 1 ? ' sm:col-span-2' : ''}`}
             style={{ background: C.surface, border: `1px solid ${C.rule}` }}
           >
-            <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: `linear-gradient(145deg, hsl(${hue} 80% 60%), hsl(${hue + 28} 75% 50%))` }}>
+            <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl" style={{ background: `hsl(${hue} 32% 92%)`, color: `hsl(${hue} 34% 36%)` }}>
               <Icon size={21} />
             </span>
             <span className="min-w-0 flex-1">

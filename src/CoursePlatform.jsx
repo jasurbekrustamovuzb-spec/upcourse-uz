@@ -5,6 +5,7 @@ import { NavContext } from './App.jsx';
 import { enroll, formatDate, useCatalog, useProgram } from './course/cp-data.js';
 import { CpRoot } from './course/ui.jsx';
 import CourseHome from './course/CourseHome.jsx';
+import SohaPage from './course/SohaPage.jsx';
 import CourseDetail from './course/CourseDetail.jsx';
 import CoursePlayer from './course/CoursePlayer.jsx';
 import CourseBuilder from './course/CourseBuilder.jsx';
@@ -59,23 +60,48 @@ function ProgramScreen({ programId, session, profile, isAdmin, categories, start
 }
 
 /* Kurs platformasining kirish nuqtasi. mode: home | detail | player | builder */
-export default function CoursePlatform({ session, profile, categories, isAdmin, onModeChange, onRequireAccount, legacyCourses = [], onOpenLegacy, onOpenTasks, learningTaskComplete }) {
+export default function CoursePlatform({ session, profile, categories, isAdmin, onModeChange, onRequireAccount, legacyCourses = [], onOpenLegacy, onOpenTasks, learningTaskComplete, renameCategory, deleteCategory }) {
   const userId = session?.user?.id;
   const catalog = useCatalog(userId, legacyCourses);
   const { pushNav } = useContext(NavContext);
-  const [view, setView] = useState({ mode: 'home', programId: null, startItemId: null });
+  const [view, setView] = useState({ mode: 'home', programId: null, startItemId: null, categoryId: null, backCat: null });
   const [verifyCode, setVerifyCode] = useState(() => { try { return new URLSearchParams(window.location.search).get('sertifikat') || ''; } catch { return ''; } });
 
-  const goHome = () => setView({ mode: 'home', programId: null, startItemId: null });
-  const open = (id) => { setView({ mode: 'detail', programId: id, startItemId: null }); pushNav(goHome); };
+  const goHome = () => setView({ mode: 'home', programId: null, startItemId: null, categoryId: null, backCat: null });
+  const showSoha = (categoryId) => setView({ mode: 'soha', programId: null, startItemId: null, categoryId, backCat: null });
+  const open = (id, backCat = null) => {
+    if (String(id).startsWith('legacy:')) { onOpenLegacy?.(String(id).slice('legacy:'.length)); return; }
+    setView({ mode: 'detail', programId: id, startItemId: null, categoryId: null, backCat });
+    pushNav(backCat ? () => showSoha(backCat) : goHome);
+  };
+  const openSoha = (categoryId) => { showSoha(categoryId); pushNav(goHome); };
 
-  // Kartadagi "Boshlash": kursga yozib, to'g'ridan-to'g'ri o'quv oynasini ochadi
-  const startProgram = async (id) => {
+  // "Boshlash": kursga yozib, to'g'ridan-to'g'ri o'quv oynasini ochadi
+  const startProgram = async (id, backCat = null) => {
+    if (String(id).startsWith('legacy:')) { onOpenLegacy?.(String(id).slice('legacy:'.length)); return; }
     if (!userId) { onRequireAccount?.(); return; }
-    try { if (!catalog.enrollments[id]) await enroll(id); } catch { open(id); return; }
-    setView({ mode: 'player', programId: id, startItemId: null });
-    pushNav(goHome);
-    pushNav(() => setView({ mode: 'detail', programId: id, startItemId: null }));
+    try { if (!catalog.enrollments[id]) await enroll(id); } catch { open(id, backCat); return; }
+    setView({ mode: 'player', programId: id, startItemId: null, categoryId: null, backCat });
+    pushNav(backCat ? () => showSoha(backCat) : goHome);
+    pushNav(() => setView({ mode: 'detail', programId: id, startItemId: null, categoryId: null, backCat }));
+  };
+
+  const deleteProgram = async (program) => {
+    const { error } = await supabase.from('course_programs').delete().eq('id', program.id);
+    if (error) { window.alert(error.message || 'O‘chirib bo‘lmadi'); return; }
+    catalog.reload();
+  };
+  const removeCategory = async (id, name) => {
+    // Eski mavzular bazada kurs sifatida ham turadi: ularni ham olib tashlaymiz
+    await supabase.from('course_programs').delete().eq('category_id', id);
+    const ok = await deleteCategory?.(id, name);
+    catalog.reload();
+    return ok;
+  };
+  const renameSoha = async (id, oldName, newName) => {
+    const ok = await renameCategory?.(id, oldName, newName);
+    if (ok) catalog.reload();
+    return ok;
   };
 
   useEffect(() => { onModeChange?.(view.mode); }, [view.mode, onModeChange]);
@@ -87,7 +113,9 @@ export default function CoursePlatform({ session, profile, categories, isAdmin, 
       let id = null;
       try { id = sessionStorage.getItem(OPEN_PROGRAM_KEY); sessionStorage.removeItem(OPEN_PROGRAM_KEY); } catch { /* ixtiyoriy */ }
       if (!id) { try { id = new URLSearchParams(window.location.search).get('kurs'); } catch { /* ixtiyoriy */ } }
-      if (id) open(id);
+      let soha = null;
+      try { soha = new URLSearchParams(window.location.search).get('soha'); } catch { /* ixtiyoriy */ }
+      if (id) open(id); else if (soha) openSoha(soha);
     };
     consume();
     window.addEventListener('upcourse:open-program', consume);
@@ -102,12 +130,20 @@ export default function CoursePlatform({ session, profile, categories, isAdmin, 
         onSaved={(id) => { catalog.reload(); open(id); }} />
     ) : null;
   }
+  if (view.mode === 'soha') {
+    return (
+      <SohaPage categoryId={view.categoryId} catalog={catalog} categories={categories} session={session} isAdmin={isAdmin}
+        onBack={() => { goHome(); catalog.reload(); }}
+        onOpenTopic={(id) => open(id, view.categoryId)} onStart={(id) => startProgram(id, view.categoryId)}
+        onRenameCategory={renameSoha} onDeleteCategory={removeCategory} />
+    );
+  }
   if (view.programId) {
     return (
       <ProgramScreen programId={view.programId} session={session} profile={profile} isAdmin={isAdmin} categories={categories}
         startItemId={view.startItemId} mode={view.mode}
         onMode={(mode, startItemId = null) => setView((v) => ({ ...v, mode, startItemId }))}
-        onBack={() => { goHome(); catalog.reload(); }} onChanged={catalog.reload} onRequireAccount={onRequireAccount}
+        onBack={() => { if (view.backCat) showSoha(view.backCat); else goHome(); catalog.reload(); }} onChanged={catalog.reload} onRequireAccount={onRequireAccount}
         onEdit={() => setView((v) => ({ ...v, mode: 'builder' }))} />
     );
   }
@@ -117,9 +153,11 @@ export default function CoursePlatform({ session, profile, categories, isAdmin, 
         <VerifyCertificate initialCode={verifyCode} onClose={() => { setVerifyCode(null); }} />
       )}
       <CourseHome session={session} catalog={catalog} categories={categories} isAdmin={isAdmin}
-        onOpen={open} onStart={startProgram} onOpenLegacy={onOpenLegacy} onRequireAccount={onRequireAccount}
+        onOpen={(id) => open(id)} onStart={(id) => startProgram(id)} onOpenSoha={openSoha} onRequireAccount={onRequireAccount}
+        onEdit={(id) => { setView({ mode: 'builder', programId: id, startItemId: null, categoryId: null, backCat: null }); pushNav(goHome); }}
+        onDeleteProgram={deleteProgram} onRenameCategory={renameSoha} onDeleteCategory={removeCategory}
         onOpenTasks={onOpenTasks} learningTaskComplete={learningTaskComplete}
-        onCreate={() => { setView({ mode: 'builder', programId: null, startItemId: null }); pushNav(goHome); }} />
+        onCreate={() => { setView({ mode: 'builder', programId: null, startItemId: null, categoryId: null, backCat: null }); pushNav(goHome); }} />
     </>
   );
 }
