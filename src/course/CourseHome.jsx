@@ -87,7 +87,7 @@ function recommendationScore(text, interests, goal) {
   let score = 0;
   for (const id of interests) {
     const interest = LEARNING_INTERESTS.find((item) => item.id === id);
-    if (interest && (interest.terms.some((term) => value.includes(normalizeCatalogText(term))) || (id === 'ai' && /\bai\b/i.test(value))) score += 2;
+    if (interest && (interest.terms.some((term) => value.includes(normalizeCatalogText(term))) || (id === 'ai' && /\bai\b/i.test(value)))) score += 2;
   }
   const goalTerms = {
     career: ['kasb', 'career', 'portfolio', 'ish', 'iqtisod', 'dasturlash', 'power bi'],
