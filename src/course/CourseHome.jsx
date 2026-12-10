@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BarChart3, BookOpen, Eye, Gift, Lightbulb, ListChecks, Loader2, Pencil, Play, Plus, Search, Share2, Trash2, X } from 'lucide-react';
+import { Award, BarChart3, BookOpen, ChevronRight, Eye, Gift, Lightbulb, ListChecks, Loader2, Pencil, Play, Plus, Search, Share2, SlidersHorizontal, Sparkles, Target, Trash2, X } from 'lucide-react';
 import { AuthorLine, NavContext, buildShareUrl, shareItem } from '../App.jsx';
 import { LANGUAGES, LEVELS, formatMinutes, percent } from './cp-data.js';
 import { bannerFor } from './banners.js';
@@ -52,6 +52,53 @@ const openOnCardClick = (open) => (e) => {
 
 const Tile = ({ value, label }) => <div className="ch-tile"><b>{value}</b><small>{label}</small></div>;
 
+const LEARNING_INTERESTS = [
+  { id: 'ai', label: 'AI va sun’iy intellekt', terms: ['sun’iy intellekt', 'suniy intellekt', 'chatgpt', 'prompt', 'generativ ai', 'artificial intelligence'] },
+  { id: 'finance', label: 'Moliya va iqtisodiyot', terms: ['moliya', 'iqtisod', 'budjet', 'byudjet', 'investitsiya', 'buxgalter', 'statistika'] },
+  { id: 'business', label: 'Biznes va marketing', terms: ['biznes', 'marketing', 'savdo', 'smm', 'tadbirkor', 'brend'] },
+  { id: 'tech', label: 'Dasturlash va IT', terms: ['dasturlash', 'python', 'javascript', 'web', 'kodlash', 'it'] },
+  { id: 'data', label: 'Data va tahlil', terms: ['power bi', 'excel', 'data', 'analitika', 'tahlil', 'statistika'] },
+  { id: 'creative', label: 'Dizayn va video', terms: ['video', 'dizayn', 'montaj', 'canva', 'figma', 'grafik', 'kontent'] },
+  { id: 'languages', label: 'Tillar va imtihonlar', terms: ['ingliz', 'rus tili', 'turk tili', 'grammatika', 'ielts', 'til'] },
+  { id: 'career', label: 'Kasbiy ko‘nikmalar', terms: ['kasb', 'portfolio', 'taqdimot', 'loyiha', 'samaradorlik', 'ish'] },
+];
+const LEARNING_GOALS = [
+  { id: 'career', label: 'Kasbim uchun yangi ko‘nikma' },
+  { id: 'project', label: 'Loyiha yoki biznesim uchun' },
+  { id: 'study', label: 'O‘qish va imtihonlar uchun' },
+  { id: 'curiosity', label: 'Yangi narsani sinab ko‘rish' },
+];
+const interestStorageKey = (userId) => `upcourse-learning-interests-v1:${userId || 'guest'}`;
+const readLearningPreferences = (userId) => {
+  try {
+    const value = JSON.parse(localStorage.getItem(interestStorageKey(userId)) || '{}');
+    return { interests: Array.isArray(value.interests) ? value.interests : [], goal: value.goal || 'career' };
+  } catch { return { interests: [], goal: 'career' }; }
+};
+const normalizeCatalogText = (value) => String(value || '').toLowerCase().replace(/[’‘`]/g, "'");
+const cardText = (card, categories) => {
+  if (card.kind === 'soha') return `${card.group.name} ${card.group.topics.map((topic) => topic.title || '').join(' ')}`;
+  const program = card.program;
+  const category = categories.find((item) => item.id === program.category_id)?.name || '';
+  return `${program.title || ''} ${program.subtitle || ''} ${program.description || ''} ${category}`;
+};
+function recommendationScore(text, interests, goal) {
+  const value = normalizeCatalogText(text);
+  let score = 0;
+  for (const id of interests) {
+    const interest = LEARNING_INTERESTS.find((item) => item.id === id);
+    if (interest && (interest.terms.some((term) => value.includes(normalizeCatalogText(term))) || (id === 'ai' && /\bai\b/i.test(value)))) score += 2;
+  }
+  const goalTerms = {
+    career: ['kasb', 'career', 'portfolio', 'ish', 'iqtisod', 'dasturlash', 'power bi'],
+    project: ['loyiha', 'biznes', 'marketing', 'video', 'dizayn', 'amaliy'],
+    study: ['til', 'imtihon', 'test', 'grammatika', 'statistika', 'boshlang‘ich'],
+    curiosity: ['asos', 'kirish', 'tanishtiruv', 'qiziqarli'],
+  };
+  if ((goalTerms[goal] || []).some((term) => value.includes(normalizeCatalogText(term)))) score += 1;
+  return score;
+}
+
 /* Soha ma'lumotlarini hisoblaydigan umumiy hook: CourseHome va SohaPage ishlatadi */
 export function useSohaGroups({ catalog, categories, userId }) {
   const { programs, stats, done } = catalog;
@@ -86,24 +133,78 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
   const sg = useSohaGroups({ catalog, categories, userId });
   const { courses, groups, stateOf, sumTests, countState, nextTopic } = sg;
   const [query, setQuery] = useState('');
-  const [modal, setModal] = useState(null); // { type: 'all' | 'soha' | 'course', id }
+  const [modal, setModal] = useState(null); // { type: 'all' | 'soha' | 'course' | 'survey', id }
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [activeLevel, setActiveLevel] = useState('all');
+  const [certificateOnly, setCertificateOnly] = useState(false);
+  const preferenceKey = interestStorageKey(userId);
+  const [interests, setInterests] = useState(() => readLearningPreferences(userId).interests);
+  const [learningGoal, setLearningGoal] = useState(() => readLearningPreferences(userId).goal);
+  const [surveySelections, setSurveySelections] = useState([]);
+  const [surveyGoal, setSurveyGoal] = useState('career');
+  const [surveyStep, setSurveyStep] = useState(0);
+  useEffect(() => {
+    const preferences = readLearningPreferences(userId);
+    setInterests(preferences.interests);
+    setLearningGoal(preferences.goal);
+  }, [preferenceKey, userId]);
+
+  const openSurvey = () => {
+    setSurveySelections(interests);
+    setSurveyGoal(learningGoal);
+    setSurveyStep(0);
+    setModal({ type: 'survey' });
+  };
+  const saveSurvey = () => {
+    const preferences = { interests: surveySelections, goal: surveyGoal };
+    setInterests(preferences.interests);
+    setLearningGoal(preferences.goal);
+    try { localStorage.setItem(preferenceKey, JSON.stringify(preferences)); } catch { /* ixtiyoriy */ }
+    setModal(null);
+  };
 
   const totalOf = (p) => (stats[p.id]?.lessons || 0) + (stats[p.id]?.quizzes || 0);
   const progressOf = (p) => percent(done[p.id] || 0, totalOf(p));
   const q = query.trim().toLowerCase();
 
-  /* Bitta ro‘yxat: sohalar (ichida mavzular) + yaratilgan kurslar */
+  /* Kurs kartalari alohida qoladi; ichidagi mavzular kurs sifatida sanalmaydi. */
   const cards = useMemo(() => {
     const sohaCards = groups
-      .filter((g) => !q || g.name.toLowerCase().includes(q) || g.topics.some((t) => (t.title || '').toLowerCase().includes(q)))
+      .filter((g) => !q || cardText({ kind: 'soha', group: g }, categories).toLowerCase().includes(q))
       .map((g) => ({ kind: 'soha', id: `soha:${g.id}`, group: g }));
     const courseCards = courses
-      .filter((p) => !q || `${p.title || ''} ${p.subtitle || ''}`.toLowerCase().includes(q))
+      .filter((p) => !q || cardText({ kind: 'course', program: p }, categories).toLowerCase().includes(q))
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
       .map((p) => ({ kind: 'course', id: p.id, program: p }));
-    return [...sohaCards, ...courseCards];
-  }, [groups, courses, q]);
+    return [...sohaCards, ...courseCards]
+      .filter((card) => {
+        const categoryId = card.kind === 'soha' ? card.group.id : card.program.category_id;
+        if (activeCategory !== 'all' && categoryId !== activeCategory) return false;
+        if (activeLevel !== 'all') {
+          if (card.kind === 'soha' && activeLevel !== 'beginner') return false;
+          if (card.kind === 'course' && card.program.level !== activeLevel) return false;
+        }
+        if (certificateOnly) {
+          const enabled = card.kind === 'soha'
+            ? card.group.topics.some((topic) => topic.certificate_enabled)
+            : card.program.certificate_enabled;
+          if (!enabled) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const score = recommendationScore(cardText(b, categories), interests, learningGoal)
+          - recommendationScore(cardText(a, categories), interests, learningGoal);
+        if (score) return score;
+        if (a.kind === 'soha' && b.kind !== 'soha') return -1;
+        if (b.kind === 'soha' && a.kind !== 'soha') return 1;
+        return 0;
+      });
+  }, [groups, courses, q, categories, activeCategory, activeLevel, certificateOnly, interests, learningGoal]);
   const totalCards = groups.length + courses.length;
+  const totalTopics = groups.reduce((count, group) => count + group.topics.length, 0);
+  const activeFilterCount = Number(activeCategory !== 'all') + Number(activeLevel !== 'all') + Number(certificateOnly);
 
   const resume = useMemo(() => {
     const active = courses.filter((p) => enrollments[p.id] && progressOf(p) < 100)
@@ -133,6 +234,60 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
   const renderModal = () => {
     if (!modal) return null;
     const close = () => setModal(null);
+    if (modal.type === 'survey') {
+      const toggleInterest = (id) => setSurveySelections((current) => (
+        current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+      ));
+      return (
+        <Modal title="Siz uchun kurs topamiz" onClose={close}>
+          <div className="ch-survey-progress">
+            <div><i style={{ width: surveyStep === 0 ? '50%' : '100%' }} /></div>
+            <span>{surveyStep + 1} / 2</span>
+          </div>
+          {surveyStep === 0 ? (
+            <>
+              <div>
+                <h4 className="ch-survey-title">Nimalar sizni qiziqtiradi?</h4>
+                <p className="ch-note">Bir yoki bir nechta yo‘nalishni tanlang.</p>
+              </div>
+              <div className="ch-interest-grid">
+                {LEARNING_INTERESTS.map((item) => {
+                  const selected = surveySelections.includes(item.id);
+                  return (
+                    <button key={item.id} type="button" className={`ch-interest-card ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={() => toggleInterest(item.id)}>
+                      <span className="ch-interest-check">{selected ? '✓' : '+'}</span>
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="ch-survey-actions">
+                <button type="button" className="ch-pill" onClick={close}>Hozir emas</button>
+                <button type="button" className="ch-go" disabled={!surveySelections.length} onClick={() => setSurveyStep(1)}>Davom etish <ChevronRight size={16} /></button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <h4 className="ch-survey-title">Kurs sizga nima uchun kerak?</h4>
+                <p className="ch-note">Maqsadingizga mos tavsiyalarni yuqoriga chiqaramiz.</p>
+              </div>
+              <div className="ch-goal-list" role="group" aria-label="O‘rganish maqsadi">
+                {LEARNING_GOALS.map((item) => (
+                  <button key={item.id} type="button" className={`ch-goal-option ${surveyGoal === item.id ? 'selected' : ''}`} aria-pressed={surveyGoal === item.id} onClick={() => setSurveyGoal(item.id)}>
+                    <span className="ch-interest-check">{surveyGoal === item.id ? '✓' : ''}</span>{item.label}
+                  </button>
+                ))}
+              </div>
+              <div className="ch-survey-actions">
+                <button type="button" className="ch-pill" onClick={() => setSurveyStep(0)}>Orqaga</button>
+                <button type="button" className="ch-go" onClick={saveSurvey}>Mos kurslarni ko‘rsatish <ChevronRight size={16} /></button>
+              </div>
+            </>
+          )}
+        </Modal>
+      );
+    }
     if (modal.type === 'soha') {
       const g = groups.find((x) => x.id === modal.id);
       if (!g) return null;
@@ -193,8 +348,9 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
   return (
     <CpRoot>
       <section className="ch-hero" aria-labelledby="ch-hero-title">
+        <span className="ch-kicker"><Sparkles size={14} /> O‘RGANISHNI BUGUN BOSHLANG</span>
         <h2 id="ch-hero-title" className="ch-h">Bugun nimani o‘rganamiz?</h2>
-        <p>Kursni tanlang va mavzularni birma-birdan o‘zlashtiring.</p>
+        <p>{totalCards} ta kurs. Har birida mavzular, bilimni mustahkamlovchi testlar va o‘qish yo‘li bor.</p>
         {resume && (
           <button type="button" className="ch-resume" onClick={() => onOpen(resume.id)}>
             <Play size={22} style={{ flex: 'none', color: 'var(--ch-ac)' }} />
@@ -214,11 +370,48 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
 
       {schemaUnavailable && <p className="cp-note" role="status">Mavjud mavzular ochiq. Yangi modullar, progress va sertifikatlar uchun kurs bazasini yangilash kerak.</p>}
 
+      <section className="ch-discovery" aria-label="Sizga mos kurslarni topish">
+        <span className="ch-discovery-icon"><Target size={20} /></span>
+        <div className="ch-discovery-copy">
+          <strong>{interests.length ? 'Sizga mos kurslarni tanladik' : 'Qiziqishingizga mos kursni toping'}</strong>
+          <span>{interests.length ? 'Tavsiyalar qiziqishlaringiz va maqsadingizga qarab tartiblandi.' : 'Ikki qisqa savolga javob bering — mos yo‘nalishlar avval chiqadi.'}</span>
+        </div>
+        <button type="button" className="ch-discovery-button" onClick={openSurvey}>
+          {interests.length ? 'Qiziqishlarni o‘zgartirish' : 'Kurs tanlash'} <ChevronRight size={16} />
+        </button>
+      </section>
+
       <div className="ch-bar">
-        <label className="ch-search">
-          <Search size={18} />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Kurs yoki mavzu qidiring" aria-label="Qidirish" />
-        </label>
+        <div className="ch-search-row">
+          <label className="ch-search">
+            <Search size={18} />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Kurs yoki mavzu nomini qidiring" aria-label="Kurslar va mavzularni qidirish" />
+          </label>
+          <button type="button" className={`ch-filter-button ${filterOpen || activeFilterCount ? 'active' : ''}`} aria-expanded={filterOpen} aria-controls="ch-filter-panel" onClick={() => setFilterOpen((value) => !value)}>
+            <SlidersHorizontal size={17} /> Filtr{activeFilterCount > 0 && <span>{activeFilterCount}</span>}
+          </button>
+        </div>
+        {filterOpen && (
+          <div className="ch-filter-panel" id="ch-filter-panel">
+            <label className="ch-filter-field"><span>Kurs yo‘nalishi</span>
+              <select value={activeCategory} onChange={(event) => setActiveCategory(event.target.value)}>
+                <option value="all">Barcha yo‘nalishlar</option>
+                {categories.filter((category) => groups.some((group) => group.id === category.id) || courses.some((program) => program.category_id === category.id)).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+              </select>
+            </label>
+            <label className="ch-filter-field"><span>Daraja</span>
+              <select value={activeLevel} onChange={(event) => setActiveLevel(event.target.value)}>
+                <option value="all">Barcha darajalar</option>
+                {Object.entries(LEVELS).map(([id, level]) => <option key={id} value={id}>{level.label}</option>)}
+              </select>
+            </label>
+            <label className="ch-filter-check">
+              <input type="checkbox" checked={certificateOnly} onChange={(event) => setCertificateOnly(event.target.checked)} />
+              <span>Sertifikat beriladigan</span>
+            </label>
+            {activeFilterCount > 0 && <button type="button" className="ch-clear-filters" onClick={() => { setActiveCategory('all'); setActiveLevel('all'); setCertificateOnly(false); }}>Filtrlarni tozalash</button>}
+          </div>
+        )}
       </div>
 
       {error && <div className="cp-note" role="status">{error} <button type="button" className="cp-btn sm" onClick={reload} style={{ marginLeft: 8 }}>Qayta urinish</button></div>}
@@ -234,9 +427,13 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
         </div>
       ) : (
         <>
-          <p className="ch-count">{totalCards} ta kurs</p>
+          <p className="ch-count">
+            <strong>{query || activeFilterCount ? `${cards.length} ta kurs topildi` : `${totalCards} ta kurs`}</strong>
+            <span>{totalTopics} ta mavzu</span>
+          </p>
           <div className="ch-grid">
             {cards.map((c, index) => {
+              const isRecommended = interests.length > 0 && recommendationScore(cardText(c, categories), interests, learningGoal) > 0;
               if (c.kind === 'soha') {
                 const g = c.group;
                 const total = g.topics.length;
@@ -246,6 +443,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
                 return (
                   <article key={c.id} className="ch-card" style={{ cursor: 'pointer' }} onClick={openOnCardClick(() => onOpenSoha(g.id))}>
                     <div className="ch-banner" style={{ backgroundImage: `url("${bannerFor(null, g.name, index)}")`, cursor: 'pointer' }} onClick={() => onOpenSoha(g.id)}>
+                      {isRecommended && <span className="ch-match"><Sparkles size={13} /> Sizga mos</span>}
                       <div className="ch-banner-tools" onClick={(e) => e.stopPropagation()}>
                         <button type="button" className="ch-icon-btn glass" aria-label={`${g.name} sohasini ulashish`} title="Ulashish" onClick={() => shareSoha(g)}><Share2 size={16} /></button>
                         {canEditCat(g) && <button type="button" className="ch-icon-btn glass" aria-label="Nomini o‘zgartirish" title="Tahrirlash" onClick={() => renameSoha(g)}><Pencil size={16} /></button>}
@@ -254,7 +452,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
                     </div>
                     <div className="ch-card-body">
                       <h3 className="ch-h"><button type="button" onClick={() => onOpenSoha(g.id)} style={{ all: 'unset', cursor: 'pointer' }}>{g.name}</button></h3>
-                      <div className="ch-meta"><span><BookOpen size={13} /> {total} ta mavzu</span><span><ListChecks size={13} /> {sumTests(g)} ta test</span></div>
+                      <div className="ch-meta"><span><BookOpen size={13} /> {total} ta mavzu</span><span><ListChecks size={13} /> {sumTests(g)} ta test</span>{g.topics.some((topic) => topic.certificate_enabled) && <span><Award size={13} /> Sertifikat</span>}</div>
                       {g.authorId && <AuthorLine authorId={g.authorId} className="text-xs" />}
                       <div className="ch-prog">
                         <div className="ch-bar2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent(d, total)} aria-label="O‘zlashtirish"><i style={{ width: `${percent(d, total)}%` }} /></div>
@@ -280,6 +478,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
               return (
                 <article key={c.id} className="ch-card" style={{ cursor: 'pointer' }} onClick={openOnCardClick(() => onOpen(p.id))}>
                   <div className="ch-banner" style={{ backgroundImage: `url("${bannerFor(p.accent, p.title, index)}")`, cursor: 'pointer' }} onClick={() => onOpen(p.id)}>
+                    {isRecommended && <span className="ch-match"><Sparkles size={13} /> Sizga mos</span>}
                     <div className="ch-banner-tools" onClick={(e) => e.stopPropagation()}>
                       <button type="button" className="ch-icon-btn glass" aria-label={`${p.title} kursini ulashish`} title="Ulashish" onClick={() => shareProgram(p)}><Share2 size={16} /></button>
                       {manage && <button type="button" className="ch-icon-btn glass" aria-label="Kursni tahrirlash" title="Tahrirlash" onClick={() => onEdit(p.id)}><Pencil size={16} /></button>}
@@ -290,7 +489,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
                   <div className="ch-card-body">
                     <h3 className="ch-h"><button type="button" onClick={() => onOpen(p.id)} style={{ all: 'unset', cursor: 'pointer' }}>{p.title}</button></h3>
                     {p.subtitle && <p>{p.subtitle}</p>}
-                    <div className="ch-meta"><span>{lvl.label}</span><span><BookOpen size={13} /> {st.lessons || 0} dars</span>{(st.quizzes || 0) > 0 && <span><ListChecks size={13} /> {st.quizzes} test</span>}</div>
+                    <div className="ch-meta"><span>{lvl.label}</span><span><BookOpen size={13} /> {st.lessons || 0} dars</span>{(st.quizzes || 0) > 0 && <span><ListChecks size={13} /> {st.quizzes} test</span>}{p.certificate_enabled && <span><Award size={13} /> Sertifikat</span>}</div>
                     {p.author_id && <AuthorLine authorId={p.author_id} className="text-xs" />}
                     {enrolled && (
                       <div className="ch-prog">
