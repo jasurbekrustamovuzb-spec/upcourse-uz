@@ -164,32 +164,32 @@ function BrandMark({ size = 28 }) {
         display: 'inline-grid',
         placeItems: 'center',
         position: 'relative',
-        border: `2px solid ${C.goldSoft}`,
-        borderRadius: `${Math.round(size * 0.28)}px ${Math.round(size * 0.28)}px ${Math.round(size * 0.34)}px ${Math.round(size * 0.34)}px`,
-        color: C.goldSoft,
-        fontFamily: "Georgia, 'Times New Roman', serif",
-        fontSize: Math.round(size * 0.68),
-        fontWeight: 700,
+        borderRadius: Math.round(size * 0.3),
+        background: 'linear-gradient(145deg, #766CFF, #40399F)',
+        color: '#fff',
+        boxShadow: '0 3px 10px rgba(64,57,159,.24)',
+        fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        fontSize: Math.round(size * 0.63),
+        fontWeight: 800,
         lineHeight: 1,
-        paddingBottom: Math.round(size * 0.09),
+        paddingBottom: Math.round(size * 0.03),
       }}
     >
       U
       <span
         style={{
           position: 'absolute',
-          bottom: Math.max(3, Math.round(size * 0.15)),
-          left: '25%',
-          right: '25%',
-          height: 1.5,
-          borderRadius: 2,
-          background: C.goldSoft,
+          top: '13%',
+          right: '13%',
+          width: Math.max(5, Math.round(size * 0.2)),
+          height: Math.max(5, Math.round(size * 0.2)),
+          borderRadius: '50%',
+          background: '#FFB27F',
         }}
       />
     </span>
   );
 }
-
 export const fontDisplay = { fontFamily: "Georgia, 'Times New Roman', serif" };
 export const fontBody = { fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" };
 export const fontMono = { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" };
