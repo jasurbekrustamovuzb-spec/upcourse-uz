@@ -68,7 +68,7 @@ const LEARNING_GOALS = [
   { id: 'study', label: 'O‘qish va imtihonlar uchun' },
   { id: 'curiosity', label: 'Yangi narsani sinab ko‘rish' },
 ];
-const interestStorageKey = (userId) => `upcourse-learning-interests:${userId || 'guest'}`;
+const interestStorageKey = (userId) => `upcourse-learning-interests-v1:${userId || 'guest'}`;
 const readLearningPreferences = (userId) => {
   try {
     const value = JSON.parse(localStorage.getItem(interestStorageKey(userId)) || '{}');
