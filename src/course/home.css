@@ -1,5 +1,5 @@
 /* Kurslar: yumshoq, ko‘zni charchatmaydigan dizayn (ch- = course home) */
-.cp-root { --ch-ac: #4F6FB0; --ch-ac-ink: #2F4A85; --ch-ac-soft: #E8EEF8; --ch-ok: #4E8F78; --ch-ok-soft: #E3F1EB; --ch-line: #DCD8C8; --ch-warm: #F7F4EA; }
+.cp-root { --ch-ac: #3B55D9; --ch-ac-ink: #2B3FA8; --ch-ac-soft: #EAEEFD; --ch-ok: #4E8F78; --ch-ok-soft: #E3F1EB; --ch-line: #E3E7F2; --ch-warm: #F5F7FC; }
 .cp-root[data-theme='dark'] { --ch-ac: #8FA8DD; --ch-ac-ink: #BCCBEE; --ch-ac-soft: rgba(143,168,221,.14); --ch-ok: #7FBFA6; --ch-ok-soft: rgba(127,191,166,.14); --ch-line: rgba(255,255,255,.12); --ch-warm: rgba(255,255,255,.05); }
 .ch-h { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 750; letter-spacing: -.01em; }
 .ch-icon-btn { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--ch-line); background: var(--cp-surface); color: var(--ch-ac-ink); transition: background .15s, transform .15s; flex: none; cursor: pointer; }
@@ -151,7 +151,7 @@
 .sp-head .ch-banner-tools { z-index: 2; }
 
 /* Profil: motivatsion maqsad kartasi */
-.lp-goal { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; color: #fff; background: linear-gradient(135deg, #1F3D2B, #3C6B4A); }
+.lp-goal { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; color: #fff; background: linear-gradient(135deg, #2B3FA8, #3C6B4A); }
 .lp-goal-text { display: grid; gap: 6px; min-width: 0; flex: 1; }
 .lp-goal-text strong { font-size: 16.5px; line-height: 1.25; font-weight: 700; }
 .lp-goal-text > span:not(.lp-goal-bar) { font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.82); }
@@ -159,3 +159,15 @@
 .lp-goal-bar i { display: block; height: 100%; border-radius: inherit; background: #F3E3B8; transition: width .5s; }
 .lp-goal-btn { flex: none; min-height: 42px; padding: 0 16px; border-radius: 999px; border: 0; background: #F3E3B8; color: #1B2A20; font-weight: 700; font-size: 14px; cursor: pointer; }
 @media (max-width: 479px) { .lp-goal { flex-direction: column; align-items: stretch; } .lp-goal-btn { width: 100%; } }
+
+/* Yangi uslub: keng oraliq, kam ramka */
+.sp-grid { gap: 28px; margin-top: 24px; }
+.sp-col { gap: 32px; }
+.sp-col .sp-card { padding: 0; border: 0; background: none; gap: 16px; }
+.sp-card h3 { font-size: 20px; }
+.sp-topics { gap: 12px; }
+.sp-topic { grid-template-columns: 40px minmax(0, 1fr); gap: 16px; padding: 16px; background: var(--cp-surface); }
+.sp-topic .open { gap: 6px; }
+.sp-topic .open strong { font-size: 16px; line-height: 1.4; }
+.sp-topic .open small { font-size: 13px; }
+@media (max-width: 760px) { .sp-grid { grid-template-columns: minmax(0, 1fr); } .sp-aside { position: static; order: -1; } }

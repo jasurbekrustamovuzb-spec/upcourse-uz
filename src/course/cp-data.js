@@ -8,7 +8,7 @@ export const LEVELS = {
 };
 export const LANGUAGES = { uz: 'O‘zbek', ru: 'Rus', en: 'Ingliz' };
 export const ACCENTS = {
-  green: ['#234B35', '#3F7A57'],
+  green: ['#33489F', '#4C63C9'],
   blue: ['#1F4660', '#3D7596'],
   amber: ['#6E430F', '#B27A2E'],
   plum: ['#46284B', '#7C4E84'],

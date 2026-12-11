@@ -12,7 +12,7 @@ export function CpRoot({ children, className = '' }) {
     '--cp-rule-strong': dark ? '#6B7D70' : '#9AA08C',
     '--cp-surface': C.surface, '--cp-bg': C.paper,
     '--cp-cover': C.cover, '--cp-cover-deep': C.coverDeep,
-    '--cp-gold': C.gold, '--cp-gold-soft': C.goldSoft, '--cp-gold-deep': dark ? C.goldSoft : '#6E4A12',
+    '--cp-gold': C.gold, '--cp-gold-soft': C.goldSoft, '--cp-gold-deep': dark ? C.goldSoft : '#A93A27',
     '--cp-gold-tint': C.selectedTint, '--cp-ok': dark ? '#6CC08A' : '#2F7D4F', '--cp-ok-tint': C.successTint,
     '--cp-red': C.red, '--cp-red-tint': C.dangerTint, '--cp-tint': dark ? 'rgba(255,255,255,.07)' : 'rgba(34,42,36,.06)',
   };

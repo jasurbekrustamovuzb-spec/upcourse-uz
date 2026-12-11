@@ -54,7 +54,7 @@ export default function SohaPage({ categoryId, catalog, categories, session, isA
           {isAdmin && g.id !== '_other' && <button type="button" className="ch-icon-btn glass danger" aria-label="Sohani o‘chirish" title="O‘chirish" onClick={remove}><Trash2 size={16} /></button>}
         </div>
         <div className="sp-title">
-          <div className="sp-chips"><span><BookOpen size={13} /> {total} ta mavzu</span><span><ListChecks size={13} /> {tests} ta test</span><span><Clock3 size={13} /> {formatMinutes(minutes)}</span></div>
+          <div className="sp-chips"><span>{total} ta mavzu</span><span>{tests} ta test</span><span>{formatMinutes(minutes)}</span></div>
           <h1 className="ch-h">{g.name}</h1>
         </div>
       </header>
@@ -80,21 +80,10 @@ export default function SohaPage({ categoryId, catalog, categories, session, isA
                       <strong>{t.title}</strong>
                       <small>{s.lessons || 0} dars{(s.quizzes || 0) > 0 ? ` · ${s.quizzes} test` : ''} · {formatMinutes(s.minutes || 0)}</small>
                     </button>
-                    <span className="st">{st === 2 ? 'O‘zlashtirildi' : st === 1 ? 'Ko‘rildi' : 'Yangi'}</span>
                   </div>
                 );
               })}
             </div>
-          </section>
-
-          <section className="sp-card" aria-labelledby="sp-exam">
-            <h3 id="sp-exam" className="ch-h"><ClipboardCheck size={18} /> Imtihon va testlar</h3>
-            <div className="sp-info"><ListChecks size={18} /><span>Bu kursda jami <b>{tests} ta test</b> bor. Testlar mavzu ichida, darsdan keyin ochiladi. O‘tish bali — <b>{pass}%</b>.</span></div>
-          </section>
-
-          <section className="sp-card" aria-labelledby="sp-cert">
-            <h3 id="sp-cert" className="ch-h"><Award size={18} /> Sertifikat</h3>
-            <div className="sp-info"><Award size={18} /><span>{hasCert ? <>Mavzuni tugatib, testdan <b>{pass}%</b> dan yuqori ball bilan o‘tsangiz, sertifikat beriladi. Sertifikatlaringiz profilingizda saqlanadi.</> : 'Bu kurs uchun sertifikat berilmaydi.'}</span></div>
           </section>
         </div>
 
@@ -104,12 +93,7 @@ export default function SohaPage({ categoryId, catalog, categories, session, isA
             <div className="ch-bar2"><i style={{ width: `${percent(done, total)}%` }} /></div>
             <small className="cp-soft">{done} ta o‘zlashtirilgan · {seen} ta ko‘rilgan · {total - done - seen} ta yangi</small>
             <button type="button" className="ch-go" onClick={() => (next ? onStart(next.id) : null)}><Play size={15} fill="currentColor" /> {done + seen > 0 ? 'Davom etish' : 'Boshlash'}</button>
-            <div className="sp-rows">
-              <div><span>Mavzular</span><b>{total}</b></div>
-              <div><span>Testlar</span><b>{tests}</b></div>
-              <div><span>Davomiylik</span><b>{formatMinutes(minutes)}</b></div>
-              <div><span>O‘tish bali</span><b>{pass}%</b></div>
-            </div>
+            {hasCert && <small className="cp-soft">Testdan {pass}% va undan yuqori ball to‘plab sertifikat oling.</small>}
           </div>
         </aside>
       </div>

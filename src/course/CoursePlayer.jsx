@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
-import { ArrowLeft, ArrowRight, Award, CheckCircle2, ListTree, Loader2, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, CheckCircle2, ListTree, Loader2, RotateCcw, Share2, X } from 'lucide-react';
 import { supabase } from '../supabaseClient.js';
-import { getQuestionCount } from '../App.jsx';
+import { buildShareUrl, getQuestionCount, shareItem } from '../App.jsx';
 import { recordScore, sortItems, trackItem, formatMinutes } from './cp-data.js';
 import { CpRoot, ProgressBar } from './ui.jsx';
-import Syllabus from './Syllabus.jsx';
 import { CertificateActions, CertificateSheet } from './Certificate.jsx';
 
 const LessonBody = lazy(() => import('../DeferredCourseContent.jsx').then((m) => ({ default: m.CourseBody })));
@@ -43,7 +42,7 @@ function LessonStage({ item, done, onComplete }) {
     <>
       {error && <div className="cp-error" role="alert">{error}</div>}
       {!lesson && !error && <div className="cp-empty" aria-busy="true"><Loader2 className="animate-spin" style={{ margin: '0 auto' }} /></div>}
-      {lesson && <Suspense fallback={<Loader2 className="animate-spin" />}><LessonBody content={lesson.content} videoUrl={lesson.video_url} /></Suspense>}
+      {lesson && <Suspense fallback={<Loader2 className="animate-spin" />}><LessonBody content={lesson.video_url && !String(lesson.content || '').includes('{{video}}') ? `{{video}}\n${lesson.content || ''}` : lesson.content} videoUrl={lesson.video_url} /></Suspense>}
       <div className="cp-stage-foot">
         <div className="cp-timer" aria-live="polite">
           {done ? <><CheckCircle2 size={18} style={{ color: 'var(--cp-ok)' }} /> Bu dars tugatilgan</> : ready ? 'Tugatilgan deb belgilashingiz mumkin' : `Darsni o‘rganing — yana ${Math.max(0, need - seconds)} soniyadan so‘ng tugatish mumkin`}
@@ -252,28 +251,55 @@ export default function CoursePlayer({ data, session, profile, startItemId, onEx
     goNext();
   };
   const certReady = program.certificate_enabled && summary.allDone;
+  const activeModule = tree.find((m) => m.items.some((i) => i.id === activeId))?.id;
   const sidebar = (
-    <div className="cp-side">
-      <div className="cp-side-head">
-        <strong className="cp-display" style={{ fontSize: 17 }}>{program.title}</strong>
+    <nav className="lx-modules" aria-label="Kurs rejasi">
+      {tree.map((m, n) => {
+        const done = m.items.filter((i) => progress[i.id]?.completed).length;
+        const minutes = m.items.reduce((sum, i) => sum + (i.duration_min || 0), 0);
+        const on = m.id === activeModule;
+        return (
+          <div key={m.id} className={`lx-mod${on ? ' on' : ''}`}>
+            <button type="button" className="lx-mod-head" aria-expanded={on} onClick={() => go(m.items.find((i) => !progress[i.id]?.completed) || m.items[0])}>
+              <small>{n + 1}-modul</small>
+              <strong>{m.title}</strong>
+              <small>{done}/{m.items.length} tugagan, {formatMinutes(minutes)}</small>
+            </button>
+            {on && m.items.map((i) => (
+              <button key={i.id} type="button" className="lx-item" aria-current={i.id === activeId ? 'true' : undefined} onClick={() => go(i)}>
+                {progress[i.id]?.completed ? <CheckCircle2 size={16} /> : <span className="dot" />}<span>{i.title}</span>
+              </button>
+            ))}
+          </div>
+        );
+      })}
+    </nav>
+  );
+  const shareCourse = () => shareItem(buildShareUrl({ kurs: program.id }), program.title, program.title);
+  const aside = (
+    <aside className="lx-aside">
+      <div className="lx-card">
+        <div className="lx-row"><strong>Sizning natijangiz</strong><strong>{summary.percent}%</strong></div>
         <ProgressBar value={summary.percent} label="Kurs progressi" />
-        <small className="cp-soft">{summary.done}/{summary.total} qism · {summary.percent}%{summary.minutesLeft > 0 ? ` · ${formatMinutes(summary.minutesLeft)} qoldi` : ''}</small>
+        {summary.next && <button type="button" className="lx-go" onClick={() => go(summary.next)}>Davom etish</button>}
       </div>
-      <Syllabus modules={tree} progress={progress} activeId={activeId} onPick={go} lockedIds={locked} openAll />
       {program.certificate_enabled && (
-        <button type="button" className="cp-item" style={{ borderTop: '1px solid var(--cp-rule)', fontWeight: 650 }} disabled={!certReady} onClick={() => { setCertMode(true); setDrawer(false); }}>
-          <Award size={18} /><span className="t">Sertifikat</span><span className="m">{certReady ? 'Tayyor' : 'Qulflangan'}</span>
-        </button>
+        <div className="lx-card">
+          <div className="lx-cert"><Award size={40} /><b>Sertifikat</b></div>
+          <button type="button" className="cp-btn" disabled={!certReady} onClick={() => setCertMode(true)}>{certReady ? 'Sertifikatni olish' : 'Kursni tugatganda ochiladi'}</button>
+        </div>
       )}
-    </div>
+      <button type="button" className="cp-btn" onClick={shareCourse}><Share2 size={16} /> Ulashish</button>
+    </aside>
   );
 
   return (
-    <CpRoot>
+    <CpRoot className="lx">
       <div ref={topRef} style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
         <button type="button" className="cp-btn sm" onClick={onExit}><ArrowLeft size={15} /> Kurs sahifasi</button>
         <button type="button" className="cp-btn sm cp-mobile-only" onClick={() => setDrawer(true)}><ListTree size={15} /> Reja · {summary.percent}%</button>
       </div>
+      <h1 className="lx-title">{program.title}</h1>
       <div className="cp-player">
         <div className="cp-desktop-only">{sidebar}</div>
         {drawer && (
@@ -303,6 +329,7 @@ export default function CoursePlayer({ data, session, profile, startItemId, onEx
             </>
           ) : <div className="cp-empty">Kursda hali qism yo‘q.</div>}
         </main>
+        {aside}
       </div>
     </CpRoot>
   );
