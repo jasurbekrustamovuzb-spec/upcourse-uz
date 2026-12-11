@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />    <style>
-      html { min-height: 100%; background: #EFE9D6; --cert-blue: #497E9B; --cert-tint: #E8F2F8; --cert-border: #C8DDE9; --cert-cyan: #B87445; --cert-panel: #F7FBFE; }
-      html[data-theme="dark"] { background: #20241F; --cert-blue: #A8CBE0; --cert-tint: #2D3D4A; --cert-border: #4D6575; --cert-cyan: #E7B87A; --cert-panel: #293744; }
-      body { min-height: 100%; margin: 0; background: transparent; color: #262A1E; }
+      html { min-height: 100%; background: #F5F7FC; --cert-blue: #497E9B; --cert-tint: #E8F2F8; --cert-border: #C8DDE9; --cert-cyan: #B87445; --cert-panel: #F7FBFE; }
+      html[data-theme="dark"] { background: #0F1424; --cert-blue: #A8CBE0; --cert-tint: #2D3D4A; --cert-border: #4D6575; --cert-cyan: #E7B87A; --cert-panel: #293744; }
+      body { min-height: 100%; margin: 0; background: transparent; color: #172033; }
       html[data-theme="dark"] body { color: #F4F1E7; }
     </style>
     <script>
@@ -43,13 +43,13 @@
     <link rel="canonical" href="https://www.upcourse.uz/" />
     <meta name="robots" content="index, follow" />
     <meta name="google-site-verification" content="pIhMuVpUorPhOS641WdFUwKW_sP_n2ZAj0Sc0bmS8bQ" />
-    <meta name="theme-color" content="#1F3D2B" />
+    <meta name="theme-color" content="#2B3FA8" />
     <!-- Saqlangan temani birinchi bo'yoqdan oldin o'rnatib, yorug' rejim chaqnashini oldini oladi. -->
     <script>
       try {
         if (localStorage.getItem('upcourse-theme') === 'dark') {
           document.documentElement.setAttribute('data-theme', 'dark');
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#20241F');
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0F1424');
         }
       } catch (e) {}
     </script>
@@ -107,19 +107,19 @@
 
     <!-- Route-neutral preloader: navigation and page skeletons belong to the React app. -->
     <style>
-      html, body { min-height: 100%; margin: 0; background: #EFE9D6; color: #262A1E; }
-      html[data-theme="dark"], html[data-theme="dark"] body { background: #20241F; color: #F4F1E7; color-scheme: dark; }
-      #upcourse-splash { position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; background: #EFE9D6; color: #1F3D2B; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; transition: opacity .18s ease; }
-      html[data-theme="dark"] #upcourse-splash { background: #20241F; color: #F4F1E7; }
+      html, body { min-height: 100%; margin: 0; background: #F5F7FC; color: #172033; }
+      html[data-theme="dark"], html[data-theme="dark"] body { background: #0F1424; color: #F4F1E7; color-scheme: dark; }
+      #upcourse-splash { position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; background: #F5F7FC; color: #2B3FA8; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; transition: opacity .18s ease; }
+      html[data-theme="dark"] #upcourse-splash { background: #0F1424; color: #F4F1E7; }
       #upcourse-splash.uc-hide { opacity: 0; pointer-events: none; }
       #upcourse-splash * { box-sizing: border-box; }
       .ucs-loading { display: flex; align-items: center; justify-content: center; padding: 10px; border-radius: 50%; background: transparent; }
       html[data-theme="dark"] .ucs-loading { background: transparent; }
-      .ucs-mark { display: grid; place-items: center; position: relative; width: 32px; height: 32px; flex: 0 0 auto; padding-bottom: 2px; border: 2px solid #B8863B; border-radius: 9px; color: #B8863B; font: 700 21px/1 Georgia, 'Times New Roman', serif; }
+      .ucs-mark { display: grid; place-items: center; position: relative; width: 32px; height: 32px; flex: 0 0 auto; padding-bottom: 2px; border: 2px solid #E8604A; border-radius: 9px; color: #E8604A; font: 700 21px/1 Georgia, 'Times New Roman', serif; }
       .ucs-mark::after { content: ""; position: absolute; left: 25%; right: 25%; bottom: 5px; height: 1px; background: currentColor; }
       .ucs-brand { color: inherit; font: 700 18px Georgia, 'Times New Roman', serif; white-space: nowrap; }
       .ucs-spinner { width: 23px; height: 23px; border: 2px solid rgba(77,116,133,.20); border-top-color: #4D7485; border-radius: 50%; animation: ucsSpin .8s linear infinite; }
-      html[data-theme="dark"] .ucs-spinner { border-color: rgba(167,201,170,.18); border-top-color: #A7C9AA; }
+      html[data-theme="dark"] .ucs-spinner { border-color: rgba(167,201,170,.18); border-top-color: #9FB0FF; }
       .ucs-load-note { position: absolute; top: calc(50% + 45px); max-width: 280px; padding: 0 16px; color: #6c705f; font-size: 12px; text-align: center; }
       html[data-theme="dark"] .ucs-load-note { color: #bdc3b7; }
       .ucs-retry { margin-top: 8px; border: 0; background: transparent; color: #8b6828; font: inherit; font-weight: 650; text-decoration: underline; cursor: pointer; }
