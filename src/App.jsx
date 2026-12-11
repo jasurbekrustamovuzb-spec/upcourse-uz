@@ -4,7 +4,7 @@ import {
   ChevronRight, ArrowLeft, Trash2, Award, Loader2,
   Paperclip, RotateCcw, MoreVertical, Pencil, CheckCircle2, Users, Search,
   Sun, Moon, LogIn, LogOut, UserCircle2, ShieldCheck, Lock, Clock3, Home, Settings, Share2,
-  Trophy, Medal, Coins, ShoppingBag, Tag, Image as ImageIcon, Calculator, FileText, Compass, Maximize2, Zap, Gift, Star, Gem, Crown, Repeat2
+  Trophy, Medal, Coins, ShoppingBag, Tag, Image as ImageIcon, Calculator, FileText, Compass, Maximize2, Zap, Gift, Star, Gem, Crown, Repeat2, BadgeCheck, Bell, ClipboardList
 } from 'lucide-react';
 import { supabase, signInWithGoogle, switchGoogleAccount, signOut as sbSignOut } from './supabaseClient';
 
@@ -1146,7 +1146,7 @@ let _goToPublicProfile = null;
 /* Kurs/test kartochkalarida "Tuzuvchi: ..." qatori. Agar muallifning
    username'i topilsa, ko'k rangdagi bosiladigan @username sifatida,
    aks holda oddiy matn sifatida ko'rsatadi. */
-export function AuthorLine({ authorId, className, style }) {
+export function AuthorLine({ authorId, className, style, check = false }) {
   const username = useAuthorUsername(authorId);
   const badge = useAuthorBadge(authorId);
   // The saved author string is a historical full name and can be stale.
@@ -1163,6 +1163,7 @@ export function AuthorLine({ authorId, className, style }) {
       >
         @{username}
       </button>
+      {check && <BadgeCheck size={15} fill="#2F6BFF" color="#fff" aria-label="Tasdiqlangan" style={{ display: 'inline', verticalAlign: '-3px', marginLeft: 4 }} />}
       {badge && <CollectibleThumb collectibleId={badge} size={14} inline />}
     </div>
   );
@@ -2131,12 +2132,12 @@ export function EditCourseForm({ course, onSave, onDone }) {
   );
 }
 
-export function PinnedAddButton({ icon: Icon, label, onClick }) {
+export function PinnedAddButton({ icon: Icon, label, onClick, hideOnMobile = false }) {
   const { theme } = useContext(ThemeContext);
   const kind = Icon === BookOpen ? 'course' : 'test';
   const tone = getBrowseTone(kind, theme);
   return (
-    <div className="pointer-events-none fixed right-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 md:bottom-5">
+    <div className={`pointer-events-none fixed right-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 md:bottom-5${hideOnMobile ? ' max-md:hidden' : ''}`}>
       <button type="button" onClick={onClick} aria-label={label} title={label} className="pointer-events-auto inline-flex h-12 items-center gap-2.5 rounded-xl border px-4 text-xs font-semibold transition-colors hover:brightness-105 focus-visible:outline focus-visible:outline-2" style={{ ...fontBody, color: tone.color, background: tone.soft, borderColor: tone.line, outlineColor: C.gold, boxShadow: theme === 'dark' ? '0 5px 14px rgba(0,0,0,.18)' : '0 4px 12px rgba(31,61,43,.10)' }}>
         <span className="relative inline-flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: theme === 'dark' ? '#25352B' : '#FFFFFF', color: tone.color }}><Icon size={15} /><Plus size={9} className="absolute -right-0.5 -top-0.5 rounded-full" style={{ background: tone.soft, color: tone.color }} /></span>
         {label}
@@ -2315,7 +2316,7 @@ function CoursesView({ profile, courses, categories, updateCourse, deleteCourse,
         </Suspense>
         {cpMode === 'home' && (
           <div className="mt-8">
-            <PinnedAddButton icon={BookOpen} label="Mavzu qoʻshish" onClick={() => onGoToCommunity('kurslar')} />
+            <PinnedAddButton icon={BookOpen} label="Mavzu qoʻshish" hideOnMobile onClick={() => onGoToCommunity('kurslar')} />
             {!!pausedTests?.length && <Suspense fallback={null}><PausedTestsPanel attempts={pausedTests} onResume={onResumePausedTest} onVisibilityChange={onPausedTestVisibilityChange} /></Suspense>}
           </div>
         )}
@@ -2972,6 +2973,16 @@ const TABS = [
 ];
 const ABOUT_TAB = { id: 'about', label: 'Biz haqimizda', icon: Info };
 const ADMIN_TAB = { id: 'admin', label: 'Admin panel', icon: ShieldCheck };
+/* Mobil pastki panel ikonlari (rasmdagi dizayn): Arena — yashin belgisi, Hamjamiyat — odamlar */
+function ArenaBadgeIcon({ size = 24, strokeWidth = 1.8 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" />
+      <path d="M13 6.5 9 12.5h4.5L11 17.5" />
+    </svg>
+  );
+}
+const MOBILE_NAV_ICONS = { kurslar: Home, testlar: ClipboardList, arena: ArenaBadgeIcon, yangiliklar: Users, profil: UserCircle2 };
 const ALL_TABS_META = [...TABS, ABOUT_TAB, ADMIN_TAB];
 function getTabMeta(id) {
   return ALL_TABS_META.find((t) => t.id === id) || TABS[0];
@@ -4538,7 +4549,7 @@ export default function App() {
         >
           <div className="sticky top-0 flex h-screen w-full flex-col px-4 py-6">
           <div className="flex items-center gap-2 px-2 mb-8">
-            <BrandMark size={36} />
+            <BrandMark size={32} />
             <span className="text-[15px]" style={{ ...fontDisplay, color: C.ink, fontWeight: 800, fontSize: 21 }}>Upcourse</span>
           </div>
           
@@ -4655,13 +4666,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Ixcham top-bar (Instagram/Telegram uslubida) — bosh sahifada brend, boshqa bo'limlarda o'sha bo'lim nomi */}
-      {!readingActive && <header className="sticky top-0 z-30 md:hidden" style={{ background: `linear-gradient(180deg, ${C.cover}, ${C.coverDeep})` }}>
-        <div className="max-w-5xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between">
+      {/* Mobil top-bar: bosh sahifada brend + qidiruv, bildirishnoma va profil; boshqa bo'limlarda bo'lim nomi */}
+      {!readingActive && <header className="sticky top-0 z-30 md:hidden" style={{ background: C.surface, borderBottom: `1px solid ${C.rule}` }}>
+        <div className="px-3.5 h-[58px] flex items-center justify-between">
           {tab === 'kurslar' ? (
             <div className="flex items-center gap-2 min-w-0">
-              <BrandMark size={28} />
-              <span className="text-lg truncate" style={{ ...fontDisplay, color: C.white, fontWeight: 700 }}>UpCourse Uz</span>
+              <BrandMark size={36} />
+              <span className="truncate" style={{ ...fontBody, color: C.ink, fontWeight: 800, fontSize: 19, letterSpacing: '-0.02em' }}>Upcourse</span>
             </div>
           ) : (
             (() => {
@@ -4669,30 +4680,43 @@ export default function App() {
               const Icon = meta.icon;
               return (
                 <div className="flex items-center gap-2 min-w-0">
-                  <Icon size={18} style={{ color: C.gold, flexShrink: 0 }} />
-                  <span className="text-base truncate" style={{ ...fontDisplay, color: C.white, fontWeight: 600 }}>{meta.label}</span>
+                  <Icon size={20} style={{ color: C.gold, flexShrink: 0 }} />
+                  <span className="text-lg truncate" style={{ ...fontBody, color: C.ink, fontWeight: 700 }}>{meta.label}</span>
                 </div>
               );
             })()
           )}
-          <button type="button" onClick={() => setGlobalSearchOpen(true)} aria-label="Kurslar, testlar va profillarni qidirish" className="ml-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ color: C.goldSoft, border: `1px solid ${C.coverLine}` }}>
-            <Search size={18} />
-          </button>
-          {!readingActive && (
-            <button
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Kunduzgi rejimga oʻtish' : 'Tungi rejimga oʻtish'}
-              className="md:hidden w-8 h-8 flex items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 flex-shrink-0"
-              style={{ border: `1px solid ${C.coverLine}`, color: C.goldSoft, outlineColor: C.gold }}
-            >
-              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+          <div className="flex items-center gap-1 shrink-0">
+            <button type="button" onClick={() => setGlobalSearchOpen(true)} aria-label="Kurslar, testlar va profillarni qidirish" className="flex h-10 w-10 items-center justify-center rounded-full" style={{ color: C.ink }}>
+              <Search size={20} />
             </button>
-          )}
+            {tab === 'kurslar' ? (
+              <>
+                <button type="button" onClick={() => goTo('yangiliklar')} aria-label="Bildirishnomalar" className="relative flex h-10 w-10 items-center justify-center rounded-full" style={{ color: C.ink }}>
+                  <Bell size={20} />
+                  <span aria-hidden="true" className="absolute rounded-full" style={{ top: 9, right: 10, width: 7, height: 7, background: '#FF6B4A', border: `1.5px solid ${C.surface}` }} />
+                </button>
+                <button type="button" onClick={() => goTo('profil')} aria-label="Profil" className="relative ml-1 flex h-[30px] w-[30px] items-center justify-center rounded-full" style={{ background: theme === 'dark' ? '#2A3350' : '#E4E7EE', color: C.inkSoft }}>
+                  <UserCircle2 size={24} strokeWidth={1.6} />
+                  {session?.user?.id && <span aria-hidden="true" className="absolute rounded-full" style={{ bottom: -1, right: -1, width: 9, height: 9, background: '#22C55E', border: `1.5px solid ${C.surface}` }} />}
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? 'Kunduzgi rejimga oʻtish' : 'Tungi rejimga oʻtish'}
+                className="flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2"
+                style={{ color: C.ink, outlineColor: C.gold }}
+              >
+                {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+              </button>
+            )}
+          </div>
         </div>
       </header>}
 
       {/* Content */}
-      <main className={tab === 'arena' ? "flex-1 w-full px-2 sm:px-4 pt-3 pb-6" : readingActive ? "flex-1 max-w-5xl mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-6 w-full" : "flex-1 max-w-5xl mx-auto px-5 sm:px-8 pt-4 pb-8 w-full"}>
+      <main className={tab === 'arena' ? "flex-1 w-full px-2 sm:px-4 pt-3 pb-6" : readingActive ? "flex-1 max-w-5xl mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-6 w-full" : `flex-1 max-w-5xl mx-auto px-5 sm:px-8 pt-4 pb-8 w-full${tab === 'kurslar' ? ' upc-home-main' : ''}`}>
         {(loading && !skipMainLoadingGate && tab !== 'kurslar') ? (
           <div aria-busy="true" aria-label="Yuklanmoqda">
             {/* Sarlavha (masalan "6 ta soha" / "Kurslar") oʻrnidagi skelet */}
@@ -4866,12 +4890,12 @@ export default function App() {
       {/* Mobil pastki navigatsiya paneli: beshta bo‘lim teng kenglikda */}
       {!readingActive && (
         <nav
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 flex items-center px-1.5 pb-[max(6px,env(safe-area-inset-bottom))] pt-2"
-          style={{ background: `linear-gradient(180deg, ${C.cover}, ${C.coverDeep})`, boxShadow: '0 -6px 20px rgba(15,61,46,0.25)' }}
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 flex items-start px-1 pb-[max(8px,env(safe-area-inset-bottom))] pt-2"
+          style={{ background: C.surface, borderTop: `1px solid ${C.rule}`, boxShadow: '0 -4px 16px rgba(20,30,60,0.06)' }}
           aria-label="Asosiy navigatsiya"
         >
           {TABS.map((t) => {
-            const Icon = t.icon;
+            const Icon = MOBILE_NAV_ICONS[t.id] || t.icon;
             const activeTab = tab === t.id;
             const label = t.id === 'arena' ? 'Arena' : t.label;
             return (
@@ -4879,15 +4903,14 @@ export default function App() {
                 key={t.id}
                 onClick={() => goTo(t.id)}
                 aria-current={activeTab ? 'page' : undefined}
-                className="nav-btn flex flex-1 min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-1.5 rounded-2xl focus-visible:outline focus-visible:outline-2"
-                style={{
-                  color: activeTab ? C.cover : 'rgba(251,250,243,0.72)',
-                  background: activeTab ? C.gold : 'transparent',
-                  outlineColor: C.gold,
-                }}
+                className="nav-btn flex flex-1 min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-1 rounded-xl focus-visible:outline focus-visible:outline-2"
+                style={{ color: activeTab ? '#FF6B4A' : C.inkSoft, background: 'transparent', outlineColor: C.gold }}
               >
-                <Icon size={19} strokeWidth={activeTab ? 2.3 : 1.8} />
-                <span className="text-[10px] leading-tight whitespace-nowrap" style={{ ...fontBody, fontWeight: activeTab ? 600 : 400 }}>{label}</span>
+                <span className="relative inline-flex">
+                  <Icon size={22} strokeWidth={activeTab ? 2 : 1.7} />
+                  {t.id === 'kurslar' && <span aria-hidden="true" className="absolute rounded-full" style={{ top: -2, right: -3, width: 7, height: 7, background: '#FF6B4A', border: `1.5px solid ${C.surface}` }} />}
+                </span>
+                <span className="text-[11px] leading-tight whitespace-nowrap" style={{ ...fontBody, fontWeight: activeTab ? 600 : 500 }}>{label}</span>
               </button>
             );
           })}
