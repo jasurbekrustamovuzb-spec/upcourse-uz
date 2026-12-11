@@ -154,7 +154,7 @@ const FEATURED_COURSE_FALLBACK = {
 };
 
 function BrandMark({ size = 28 }) {
-  return <img src="/favicon.svg" alt="" aria-hidden="true" width={size} height={size} style={{ flexShrink: 0 }} />;
+  return <img src="/favicon.svg?v=3" alt="" aria-hidden="true" width={size} height={size} style={{ flexShrink: 0 }} />;
 }
 
 export const fontDisplay = { fontFamily: "Georgia, 'Times New Roman', serif" };
