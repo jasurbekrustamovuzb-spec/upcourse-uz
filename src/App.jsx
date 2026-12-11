@@ -4534,18 +4534,14 @@ export default function App() {
       {!readingActive && (
         <aside
           className="hidden md:flex md:w-56 md:shrink-0 md:self-stretch"
-          style={{ background: `linear-gradient(180deg, ${C.cover}, ${C.coverDeep})` }}
+          style={{ background: C.surface, borderRight: `1px solid ${C.rule}` }}
         >
           <div className="sticky top-0 flex h-screen w-full flex-col px-4 py-6">
           <div className="flex items-center gap-2 px-2 mb-8">
-            <BrandMark size={26} />
-            <span className="text-[15px]" style={{ ...fontDisplay, color: C.white, fontWeight: 700 }}>UpCourse Uz</span>
+            <BrandMark size={36} />
+            <span className="text-[15px]" style={{ ...fontDisplay, color: C.ink, fontWeight: 800, fontSize: 21 }}>Upcourse</span>
           </div>
-          <button type="button" onClick={() => setGlobalSearchOpen(true)} className="nav-btn mb-3 flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] focus-visible:outline focus-visible:outline-2" style={{ ...fontBody, color: 'rgba(251,250,243,0.8)', border: `1px solid ${C.coverLine}`, outlineColor: C.gold }}>
-            <Search size={16} />
-            <span className="flex-1">Qidirish</span>
-            <kbd className="text-[10px] opacity-70">Ctrl K</kbd>
-          </button>
+          
           <div className="flex flex-col gap-1">
             {TABS.map((t) => {
               const Icon = t.icon;
@@ -4557,8 +4553,8 @@ export default function App() {
                   className="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] focus-visible:outline focus-visible:outline-2"
                   style={{
                     ...fontBody,
-                    color: activeTab ? C.cover : 'rgba(251,250,243,0.8)',
-                    background: activeTab ? C.gold : 'transparent',
+                    color: activeTab ? '#D4503A' : C.ink,
+                    background: activeTab ? C.selectedTint : 'transparent',
                     outlineColor: C.gold,
                     fontWeight: activeTab ? 600 : 400,
                   }}
@@ -4605,15 +4601,15 @@ export default function App() {
             </div>
           </div>
           <div className="flex-1" />
-          <div className="flex flex-col gap-1 pt-3" style={{ borderTop: `1px solid ${C.coverLine}` }}>
+          <div className="flex flex-col gap-1 pt-3" style={{ borderTop: `1px solid ${C.rule}` }}>
             {isAdmin && (
               <button
                 onClick={() => goTo('admin')}
                 className="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px]"
                 style={{
                   ...fontBody,
-                  color: tab === 'admin' ? C.cover : 'rgba(251,250,243,0.8)',
-                  background: tab === 'admin' ? C.gold : 'transparent',
+                  color: tab === 'admin' ? '#D4503A' : C.ink,
+                  background: tab === 'admin' ? C.selectedTint : 'transparent',
                   fontWeight: tab === 'admin' ? 600 : 400,
                 }}
               >
@@ -4626,8 +4622,8 @@ export default function App() {
               className="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px]"
               style={{
                 ...fontBody,
-                color: tab === 'about' ? C.cover : 'rgba(251,250,243,0.8)',
-                background: tab === 'about' ? C.gold : 'transparent',
+                color: tab === 'about' ? '#D4503A' : C.ink,
+                background: tab === 'about' ? C.selectedTint : 'transparent',
                 fontWeight: tab === 'about' ? 600 : 400,
               }}
             >
@@ -4637,7 +4633,7 @@ export default function App() {
             <button
               onClick={toggleTheme}
               className="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px]"
-              style={{ ...fontBody, color: 'rgba(251,250,243,0.8)' }}
+              style={{ ...fontBody, color: C.ink }}
             >
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
               {theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
@@ -4648,6 +4644,16 @@ export default function App() {
       )}
 
       <div className="flex-1 min-w-0 pb-24 md:pb-0 min-h-screen flex flex-col">
+      {!readingActive && (
+        <div className="hidden md:flex sticky top-0 z-30 items-center gap-3 px-6 h-16" style={{ background: C.surface, borderBottom: `1px solid ${C.rule}` }}>
+          <button type="button" onClick={() => setGlobalSearchOpen(true)} className="flex w-full max-w-sm items-center gap-2 rounded-lg border px-3 py-2 text-sm" style={{ ...fontBody, color: C.inkSoft, borderColor: C.rule }}>
+            <Search size={16} /><span className="flex-1 truncate text-left">Kurslar, mavzular va kasblarni qidirish…</span><kbd className="text-[10px]">Ctrl K</kbd>
+          </button>
+          <span className="flex-1" />
+          <button type="button" onClick={toggleTheme} aria-label="Mavzu rejimini almashtirish" className="rounded-full p-2" style={{ color: C.ink }}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
+          <button type="button" onClick={() => pickCreate('kurslar')} className="flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold" style={{ ...fontBody, background: theme === 'dark' ? '#D4503A' : '#131A33', color: '#fff' }}><Plus size={16} /> Kurs yaratish</button>
+        </div>
+      )}
 
       {/* Ixcham top-bar (Instagram/Telegram uslubida) — bosh sahifada brend, boshqa bo'limlarda o'sha bo'lim nomi */}
       {!readingActive && <header className="sticky top-0 z-30 md:hidden" style={{ background: `linear-gradient(180deg, ${C.cover}, ${C.coverDeep})` }}>
