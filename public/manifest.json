@@ -4,8 +4,8 @@
   "description": "Kurslar yarating, testlar tuzing va jonli testlar orqali bilim tekshiring.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1F3D2B",
-  "theme_color": "#1F3D2B",
+  "background_color": "#2B3FA8",
+  "theme_color": "#2B3FA8",
   "icons": [
     {
       "src": "/icon-192.png",
