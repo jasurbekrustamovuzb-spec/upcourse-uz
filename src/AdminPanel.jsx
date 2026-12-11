@@ -10,6 +10,7 @@ import {
 } from './App';
 import { supabase } from './supabaseClient';
 import TeamBattleAdminView from './TeamBattleAdminView.jsx';
+import CourseBundleImport from './CourseBundleImport.jsx';
 
 /* ------------------------------------------------------------------ */
 /*  Admin panel — faqat "Admin panel" boʻlimiga kirilganda React.lazy   */
@@ -369,7 +370,7 @@ function AdminPromoView({ onBack }) {
   );
 }
 
-export default function AdminPanelView({ courses, tests, categories, news, submitCourse, approveCourse, deleteCourse, updateCourse, submitTest, approveTest, deleteTest, updateTest, renameCategory, deleteCategory, addNews, deleteNews, ensureCourseContent, ensureTestContent, initialSubTab }) {
+export default function AdminPanelView({ courses, tests, categories, news, submitCourse, approveCourse, deleteCourse, updateCourse, submitTest, approveTest, deleteTest, updateTest, renameCategory, deleteCategory, addCategory, addNews, deleteNews, ensureCourseContent, ensureTestContent, initialSubTab }) {
   const [subTab, setSubTab] = useState(initialSubTab || null);
   const [openCourseId, setOpenCourseId] = useState(null);
   const [openTestId, setOpenTestId] = useState(null);
@@ -478,6 +479,7 @@ export default function AdminPanelView({ courses, tests, categories, news, submi
   if (subTab === 'jamoaviy-savollar') return <TeamBattleAdminView onBack={() => setSubTab(null)} />;
   if (subTab === 'arena-materiallar') return <AdminArenaContentView onBack={() => setSubTab(null)} />;
   if (subTab === 'promo-kodlar') return <AdminPromoView onBack={() => setSubTab(null)} />;
+  if (subTab === 'kurs-import') return <CourseBundleImport categories={categories} addCategory={addCategory} onBack={() => setSubTab(null)} />;
   if (subTab === 'sohalar') {
     return <AdminCategoriesView categories={categories} courses={courses} tests={tests} renameCategory={renameCategory} deleteCategory={deleteCategory} onBack={() => setSubTab(null)} />;
   }
@@ -578,6 +580,16 @@ export default function AdminPanelView({ courses, tests, categories, news, submi
             <div>
               <div className="font-medium text-base" style={{ ...fontBody, color: C.ink }}>Promo kodlar</div>
               <div className="text-xs" style={{ ...fontMono, color: C.inkSoft }}>Coin mukofotlari yaratish</div>
+            </div>
+          </div>
+          <ChevronRight size={16} style={{ color: C.gold }} />
+        </button>
+        <button onClick={() => goSubTab('kurs-import')} className="flex items-center justify-between p-5 rounded-sm text-left transition-transform hover:-translate-y-0.5" style={{ background: C.surface, border: '1px solid ' + C.rule }}>
+          <div className="flex items-center gap-3">
+            <BookOpen size={20} style={{ color: C.gold }} />
+            <div>
+              <div className="font-medium text-base" style={{ ...fontBody, color: C.ink }}>Kurs fayllarini import qilish</div>
+              <div className="text-xs" style={{ ...fontMono, color: C.inkSoft }}>ZIP yoki papkadan dars va testlarni qo‘shish</div>
             </div>
           </div>
           <ChevronRight size={16} style={{ color: C.gold }} />
