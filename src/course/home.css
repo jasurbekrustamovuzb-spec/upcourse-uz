@@ -184,3 +184,77 @@
 .cp-root .ch-go, .cp-root .ch-pill.main { background: #D4503A; border-color: #D4503A; color: #fff; border-radius: 8px; }
 .sp-head { border-radius: 14px; }
 .sp-head .ch-banner { height: clamp(170px, 22vw, 230px); }
+
+/* =====================================================================
+   MOBIL bosh sahifa (telefon, <768px): Upcourse ilova dizayni
+   — hero karta, qidiruv, chiplar, kurs kartasi, pastki oyna.
+   O‘lchamlar referens rasmdan (390pt kenglik) olingan.
+   ===================================================================== */
+@media (max-width: 767px) {
+  .upc-home-main { padding-left: 14px; padding-right: 14px; padding-top: 16px; }
+  .cp-root { --m-orange: #FF6B4A; --m-navy: #111A33; --m-line: #E2E6EE; --m-text2: #5B6477; --m-chip: #1F2937; --m-tagbg: #FFE9E2; --m-tagfg: #B4492F; --m-track: #E5E7EB; --m-link: #1F5FD6; --m-glass: rgba(255,255,255,.55); }
+  .cp-root[data-theme='dark'] { --m-navy: #F2F4FA; --m-line: rgba(255,255,255,.14); --m-text2: #B4BDD4; --m-chip: #E9ECF6; --m-tagbg: rgba(255,107,74,.18); --m-tagfg: #FFB3A1; --m-track: rgba(255,255,255,.14); --m-link: #8FB4FF; --m-glass: rgba(20,26,44,.55); }
+
+  /* hero */
+  .ch-hero { padding: 20px 14px 16px; border-radius: 14px; gap: 0; border: 1px solid var(--m-line);
+    background: linear-gradient(120deg, #FFFFFF 38%, #FFF1EB 100%); box-shadow: 0 4px 16px rgba(20,30,60,.05); }
+  .cp-root[data-theme='dark'] .ch-hero { background: linear-gradient(120deg, var(--cp-surface) 40%, rgba(255,107,74,.12) 100%); }
+  .ch-hero h2 { font-size: 20px; font-weight: 800; line-height: 1.25; letter-spacing: -.015em; color: var(--m-navy); }
+  .ch-hero p { margin-top: 6px; max-width: none; font-size: 14px; line-height: 1.45; color: var(--m-text2); }
+  .ch-hero-actions { flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .ch-hero .ch-pill { min-height: 30px; padding: 0 9px; gap: 4px; font-size: 12px; font-weight: 500; color: var(--m-navy); border: 1px solid var(--m-line); background: var(--cp-surface); white-space: nowrap; }
+  .ch-hero .ch-pill svg { width: 14px; height: 14px; }
+  .cp-root .ch-hero .ch-pill.main { background: var(--m-orange); border-color: var(--m-orange); color: #fff; border-radius: 999px; }
+  .ch-resume { margin-top: 12px; }
+
+  /* qidiruv */
+  .ch-bar { gap: 10px; margin: 14px 0 0; }
+  .ch-search svg { left: 13px; width: 18px; height: 18px; color: #6B7385; }
+  .ch-search input { min-height: 40px; padding: 0 14px 0 40px; border-radius: 10px; border: 1px solid var(--m-line); background: var(--cp-surface); font-size: 16px; }
+  .ch-search input::placeholder { color: #6B7385; }
+  .ch-search input:focus { border-color: var(--m-orange); box-shadow: 0 0 0 3px rgba(255,107,74,.16); }
+  .ch-filter { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--m-line); color: var(--m-navy); }
+  .ch-filter svg { width: 18px; height: 18px; }
+
+  /* chiplar: o‘ng chetga qadar suriladi */
+  .ch-chips { margin: 14px -14px 12px 0; padding: 0 14px 2px 0; gap: 7px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .ch-chips::-webkit-scrollbar { display: none; }
+  .ch-chips button { padding: 0 13px; height: 30px; font-size: 12.5px; font-weight: 500; color: var(--m-chip); border: 1px solid var(--m-line); white-space: nowrap; }
+  .ch-chips button[aria-pressed='true'] { background: var(--m-navy); border-color: var(--m-navy); color: #fff; }
+  .cp-root[data-theme='dark'] .ch-chips button[aria-pressed='true'] { color: #111A33; }
+  .ch-count { margin: 0 0 12px; font-size: 13px; color: var(--m-text2); }
+  .ch-grid { gap: 16px; grid-template-columns: minmax(0, 1fr); }
+
+  /* kurs kartasi */
+  .chm-card.ch-card { border-radius: 12px; border: 1px solid var(--m-line); box-shadow: 0 4px 16px rgba(20,30,60,.06); cursor: pointer; }
+  .chm-card.ch-card:hover { transform: none; box-shadow: 0 4px 16px rgba(20,30,60,.06); }
+  .chm-card .ch-banner { aspect-ratio: 2.85 / 1; }
+  .chm-card .ch-banner-tools { top: 8px; right: 8px; gap: 6px; }
+  .chm-card .ch-icon-btn.glass { width: 28px; height: 28px; border-radius: 8px; background: var(--m-glass); border: 1px solid rgba(255,255,255,.35); box-shadow: none; color: #1B2547; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .chm-card .ch-icon-btn.glass svg { width: 15px; height: 15px; }
+  .cp-root[data-theme='dark'] .chm-card .ch-icon-btn.glass { color: #fff; border-color: rgba(255,255,255,.25); }
+  .chm-card .ch-icon-btn.glass:hover:not(:disabled) { transform: none; background: rgba(255,255,255,.7); }
+  .chm-body { padding: 14px; display: block; }
+  .chm-tag { display: inline-block; padding: 4px 9px; border-radius: 6px; background: var(--m-tagbg); color: var(--m-tagfg); font-size: 12px; font-weight: 500; line-height: 1.2; }
+  .chm-title { margin: 11px 0 8px; font-size: 18px; font-weight: 800; line-height: 1.25; letter-spacing: -.015em; color: var(--m-navy); overflow-wrap: anywhere; }
+  .chm-title button { all: unset; cursor: pointer; }
+  .chm-meta { margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; font-size: 13px; line-height: 1.4; color: var(--m-text2); -webkit-line-clamp: unset; overflow: visible; }
+  .chm-meta > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .chm-meta i { font-style: normal; margin: 0 7px; color: #9AA1B2; }
+  .chm-prog { display: grid; gap: 7px; }
+  .chm-prog .ch-bar2 { height: 6px; background: var(--m-track); }
+  .chm-prog .ch-bar2 i { background: var(--m-orange); }
+  .chm-prog > span { font-size: 12.5px; color: var(--m-text2); }
+  .chm-author { margin: 12px 0 0 !important; font-size: 12.5px !important; color: var(--m-text2) !important; }
+  .chm-author button { color: var(--m-link) !important; font-weight: 500; }
+  .cp-root .ch-go.chm-go { width: 100%; flex: none; min-height: 34px; margin-top: 14px; padding: 0 14px; border-radius: 8px; background: var(--m-orange); border-color: var(--m-orange); font-size: 14px; font-weight: 600; gap: 6px; }
+
+  /* “…” amallar oynasi */
+  .chm-sheet-overlay { position: fixed; inset: 0; z-index: 1300; display: flex; align-items: flex-end; background: rgba(17,26,51,.42); animation: ch-fade .18s ease; }
+  .chm-sheet { width: 100%; padding: 8px 12px calc(14px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--cp-surface); color: var(--cp-ink); box-shadow: 0 -12px 40px rgba(0,0,0,.2); animation: ch-pop .2s ease; }
+  .chm-sheet-grip { width: 40px; height: 4px; margin: 4px auto 10px; border-radius: 4px; background: var(--m-line); }
+  .chm-sheet-title { margin: 0 6px 6px; font-size: 14px; font-weight: 600; color: var(--m-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chm-sheet-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: var(--cp-ink); font-size: 16px; font-weight: 500; text-align: left; }
+  .chm-sheet-item:active { background: var(--ch-warm); }
+  .chm-sheet-item.danger { color: #C2392B; }
+}

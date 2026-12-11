@@ -1,16 +1,18 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BarChart3, BookOpen, Eye, Gift, Lightbulb, ListChecks, Loader2, Pencil, Play, Plus, Search, Share2, Trash2, X , SlidersHorizontal } from 'lucide-react';
+import { BarChart3, BookOpen, Eye, Gift, Lightbulb, ListChecks, Loader2, Pencil, Play, Plus, Search, Share2, SquarePen, Trash2, X , SlidersHorizontal, Link2 } from 'lucide-react';
 import { AuthorLine, NavContext, buildShareUrl, shareItem } from '../App.jsx';
 import { LANGUAGES, LEVELS, formatMinutes, percent } from './cp-data.js';
 import { bannerFor, guessBannerKey } from './banners.js';
 import { useTopicMastery } from './topic-mastery.js';
 import { CpRoot } from './ui.jsx';
+import MobileCourseCard, { useIsMobile } from './MobileCourseCard.jsx';
 import './home.css';
 
 /* Eski mavzular bazada `legacy-<id>` nomli bir darsli kursga aylantirilgan: ularni kurs emas, mavzu deb ko‘rsatamiz */
 export const isTopic = (p) => !!p.legacy || String(p.id).startsWith('legacy-');
 export const topicKey = (p) => p.legacyCourseId || String(p.id).slice('legacy-'.length);
+const LANG_LONG = { uz: 'O‘zbekcha', ru: 'Ruscha', en: 'Inglizcha' };
 const sortByTitle = (a, b) => (a.title || '').localeCompare(b.title || '', 'en', { numeric: true, sensitivity: 'base' });
 
 function Modal({ title, onClose, children }) {
@@ -85,6 +87,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
   const userId = session?.user?.id;
   const sg = useSohaGroups({ catalog, categories, userId });
   const { courses, groups, stateOf, sumTests, countState, nextTopic } = sg;
+  const isMobile = useIsMobile();
   const [query, setQuery] = useState('');
   const [topic, setTopic] = useState('all');
   const [showFilter, setShowFilter] = useState(true);
@@ -105,10 +108,10 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
       .map((p) => ({ kind: 'course', id: p.id, program: p }));
     return [...sohaCards, ...courseCards];
   }, [groups, courses, q]);
-  const TOPICS = [['all', 'Barchasi'], ['ai', 'AI va texnologiyalar'], ['lang', 'Tillar'], ['money', 'Moliya va iqtisodiyot'], ['other', 'Boshqa']];
+  const TOPICS = [['all', 'Barchasi'], ['ai', 'AI va texnologiyalar'], ['lang', 'Tillar'], ['jobs', 'Kasblar'], ['money', 'Moliya va iqtisodiyot'], ['other', 'Boshqa']];
   const topicOf = (c) => {
     const key = guessBannerKey(c.group?.name || c.program?.title || c.title || '');
-    return key === 'it' || key === 'tech' ? 'ai' : key === 'lang' ? 'lang' : key === 'eco' ? 'money' : 'other';
+    return key === 'it' || key === 'tech' ? 'ai' : key === 'lang' ? 'lang' : key === 'eco' ? 'money' : key === 'ped' || key === 'health' ? 'jobs' : 'other';
   };
   const shown = topic === 'all' ? cards : cards.filter((c) => topicOf(c) === topic);
   const totalCards = groups.length + courses.length;
@@ -202,7 +205,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
     <CpRoot>
       <section className="ch-hero" aria-labelledby="ch-hero-title">
         <h2 id="ch-hero-title" className="ch-h">Bugun nimani o‘rganamiz?</h2>
-        <p>Kursni tanlang va mavzularni birma-birdan o‘zlashtiring.</p>
+        <p>{isMobile ? 'Kursni tanlang va mavzularni birma-bir o‘zlashtiring.' : 'Kursni tanlang va mavzularni birma-birdan o‘zlashtiring.'}</p>
         {resume && (
           <button type="button" className="ch-resume" onClick={() => onOpen(resume.id)}>
             <Play size={22} style={{ flex: 'none', color: 'var(--ch-ac)' }} />
@@ -215,7 +218,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
         )}
         <div className="ch-hero-actions">
           <button type="button" className="ch-pill" onClick={() => setModal({ type: 'all' })}><BarChart3 size={16} /> Statistika</button>
-          {onOpenTasks && <button type="button" className="ch-pill" onClick={onOpenTasks} aria-label={`Topshiriqlar va sovg‘a. ${learningTaskComplete ? '1/1 bajarildi' : '0/1 bajarildi'}`}><ListChecks size={16} /> Topshiriqlar <Gift size={15} /></button>}
+          {onOpenTasks && <button type="button" className="ch-pill" onClick={onOpenTasks} aria-label={`Topshiriqlar va sovg‘a. ${learningTaskComplete ? '1/1 bajarildi' : '0/1 bajarildi'}`}>{isMobile ? <SquarePen size={16} /> : <ListChecks size={16} />} Topshiriqlar {!isMobile && <Gift size={15} />}</button>}
           <button type="button" className="ch-pill main" disabled={schemaUnavailable} title={schemaUnavailable ? 'Kurs bazasini yangilagandan so‘ng ochiladi' : ''} onClick={() => (userId ? onCreate() : requireAccount())}><Plus size={16} /> Kurs qo‘shish</button>
         </div>
       </section>
@@ -225,7 +228,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
       <div className="ch-bar">
         <label className="ch-search">
           <Search size={18} />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Kurs yoki mavzu qidiring" aria-label="Qidirish" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={isMobile ? 'Kurs yoki mavzu qidirish…' : 'Kurs yoki mavzu qidiring'} aria-label="Qidirish" />
         </label>
         <button type="button" className="ch-filter" aria-label="Filtr" aria-expanded={showFilter} onClick={() => setShowFilter((v) => !v)}><SlidersHorizontal size={18} /></button>
       </div>
@@ -249,7 +252,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
         </div>
       ) : (
         <>
-          <p className="ch-count">{shown.length} ta kurs</p>
+          <p className="ch-count">{shown.length} ta kurs{isMobile ? ' mavjud' : ''}</p>
           <div className="ch-grid">
             {shown.map((c, index) => {
               if (c.kind === 'soha') {
@@ -258,6 +261,26 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
                 const d = countState(g, 2);
                 const started = d > 0 || countState(g, 1) > 0;
                 const next = nextTopic(g);
+                if (isMobile) {
+                  const first = g.topics[0] || {};
+                  const pc = percent(d, total);
+                  return (
+                    <MobileCourseCard key={c.id}
+                      bannerUrl={bannerFor(null, g.name, index)} title={g.name}
+                      levelLabel={(LEVELS[first.level] || LEVELS.beginner).label}
+                      meta={[{ emoji: '📚', text: `${total} ta mavzu` }, { emoji: '📝', text: `${sumTests(g)} ta test` }, { emoji: '🗣️', text: LANG_LONG[first.language] || LANG_LONG.uz }]}
+                      percentDone={pc} progressText={`${d} / ${total} mavzu o‘zlashtirildi (${pc}%)`} authorId={g.authorId}
+                      ctaLabel={started ? 'Davom etish' : 'Boshlash'}
+                      onOpen={() => onOpenSoha(g.id)} onStart={() => (next ? onStart(next.id) : onOpenSoha(g.id))} onShare={() => shareSoha(g)}
+                      menuItems={[
+                        { label: 'Ko‘rish', icon: Eye, onClick: () => onOpenSoha(g.id) },
+                        { label: 'Statistika', icon: BarChart3, onClick: () => setModal({ type: 'soha', id: g.id }) },
+                        { label: 'Ulashish', icon: Link2, onClick: () => shareSoha(g) },
+                        ...(canEditCat(g) ? [{ label: 'Nomini o‘zgartirish', icon: Pencil, onClick: () => renameSoha(g) }] : []),
+                        ...(isAdmin && g.id !== '_other' ? [{ label: 'O‘chirish', icon: Trash2, danger: true, onClick: () => removeSoha(g) }] : []),
+                      ]} />
+                  );
+                }
                 return (
                   <article key={c.id} className="ch-card" style={{ cursor: 'pointer' }} onClick={openOnCardClick(() => onOpenSoha(g.id))}>
                     <div className="ch-banner" style={{ backgroundImage: `url("${bannerFor(null, g.name, index)}")`, cursor: 'pointer' }} onClick={() => onOpenSoha(g.id)}>
@@ -292,6 +315,23 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
               const catName = categories.find((x) => x.id === p.category_id)?.name;
               const manage = isAdmin || (userId && p.author_id === userId);
               const st = stats[p.id] || {};
+              if (isMobile) {
+                return (
+                  <MobileCourseCard key={c.id}
+                    bannerUrl={bannerFor(p.accent, p.title, index)} title={p.title} levelLabel={lvl.label}
+                    statusTag={p.status === 'pending' ? 'Tekshirilmoqda' : p.status === 'private' ? 'Maxfiy' : null}
+                    meta={[{ emoji: '📚', text: `${st.lessons || 0} ta dars` }, { emoji: '📝', text: `${st.quizzes || 0} ta test` }, { emoji: '🗣️', text: LANG_LONG[p.language] || LANG_LONG.uz }]}
+                    percentDone={pr} progressText={`${done[p.id] || 0} / ${total} dars o‘zlashtirildi (${pr}%)`} authorId={p.author_id}
+                    ctaLabel={enrolled ? (pr === 100 ? 'Qayta ko‘rish' : 'Davom etish') : 'Boshlash'}
+                    onOpen={() => onOpen(p.id)} onStart={() => onStart(p.id)} onShare={() => shareProgram(p)}
+                    menuItems={[
+                      { label: 'Ko‘rish', icon: Eye, onClick: () => onOpen(p.id) },
+                      { label: 'Statistika', icon: BarChart3, onClick: () => setModal({ type: 'course', id: p.id }) },
+                      { label: 'Ulashish', icon: Link2, onClick: () => shareProgram(p) },
+                      ...(manage ? [{ label: 'Tahrirlash', icon: Pencil, onClick: () => onEdit(p.id) }, { label: 'O‘chirish', icon: Trash2, danger: true, onClick: () => removeProgram(p) }] : []),
+                    ]} />
+                );
+              }
               return (
                 <article key={c.id} className="ch-card" style={{ cursor: 'pointer' }} onClick={openOnCardClick(() => onOpen(p.id))}>
                   <div className="ch-banner" style={{ backgroundImage: `url("${bannerFor(p.accent, p.title, index)}")`, cursor: 'pointer' }} onClick={() => onOpen(p.id)}>

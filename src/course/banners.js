@@ -53,10 +53,15 @@ const SCENES = {
     <circle cx='430' cy='116' r='15' fill='#F2C879'/><circle cx='504' cy='116' r='7' ${o(0.95)}/><circle cx='393' cy='52' r='7' ${o(0.95)}/>
     <path d='M170 70h40v36l30 58a12 12 0 0 1-11 18h-78a12 12 0 0 1-11-18l30-58z' ${o(0.88)}/><path d='M150 140h80l14 26H136z' fill='#7FD1C0' opacity='.85'/>`],
   lang: ['Tillar', '#3F6E8E', '#78A6C0', `
-    <path d='M320 56h150a16 16 0 0 1 16 16v60a16 16 0 0 1-16 16h-84l-34 28v-28h-32a16 16 0 0 1-16-16V72a16 16 0 0 1 16-16z' ${o(0.92)}/>
-    <text x='372' y='118' font-family='Georgia,serif' font-size='54' font-weight='700' fill='#3F6E8E'>Aa</text>
-    <path d='M470 150h60a14 14 0 0 1 14 14v34l-26-18h-48a14 14 0 0 1-14-14v-2a14 14 0 0 1 14-14z' fill='#F2C879' opacity='.9'/>
-    <text x='486' y='182' font-family='Arial,sans-serif' font-size='28' font-weight='700' fill='#6B5320'>Ö</text><circle cx='170' cy='110' r='30' ${o(0.2)}/>`],
+    <circle cx='170' cy='84' r='30' ${o(0.2)}/>
+    <rect x='244' y='104' width='96' height='96' rx='12' ${o(0.2)}/>
+    <text x='262' y='140' font-family='Arial,sans-serif' font-size='30' font-weight='700' fill='${W}' opacity='.8'>A</text>
+    <text x='290' y='164' font-family='Arial,sans-serif' font-size='30' font-weight='700' fill='${W}' opacity='.8'>B</text>
+    <text x='308' y='190' font-family='Arial,sans-serif' font-size='30' font-weight='700' fill='${W}' opacity='.8'>C</text>
+    <path d='M320 52h150a16 16 0 0 1 16 16v54a16 16 0 0 1-16 16h-84l-34 28v-28h-32a16 16 0 0 1-16-16V68a16 16 0 0 1 16-16z' ${o(0.95)}/>
+    <text x='402' y='112' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-size='40' font-weight='700' fill='#27406E'>English</text>
+    <path d='M470 154h64a14 14 0 0 1 14 14v28l-24-14h-54a14 14 0 0 1-14-14v0a14 14 0 0 1 14-14z' fill='#F2C879' opacity='.95'/>
+    <text x='502' y='182' text-anchor='middle' font-family='Arial,sans-serif' font-size='26' font-weight='700' fill='#6B5320'>Ö</text>`],
   math: ['Matematika', '#555B86', '#8A90BC', `
     <g stroke='${W}' stroke-width='2' opacity='.22'><path d='M320 50v140M370 50v140M420 50v140M470 50v140M520 50v140M310 80h230M310 120h230M310 160h230'/></g>
     <path d='M320 180c50-20 70-120 120-120s64 70 100 110' stroke='#F2C879' stroke-width='7' fill='none' stroke-linecap='round'/>
