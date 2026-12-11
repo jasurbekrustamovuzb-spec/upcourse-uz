@@ -11,6 +11,9 @@ const ZIP_LOCAL = 0x04034b50;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const normalizeName = (value) => String(value || '').trim().toLocaleLowerCase();
+function validCategoryRows(rows) {
+  return (Array.isArray(rows) ? rows : []).filter((row) => row && typeof row.name === 'string' && row.name.trim() && row.id);
+}
 const isCoursePath = (value) => /(^|\/)courses\/[^/]+\/course\.json$/i.test(String(value || '').replace(/\\/g, '/'));
 
 function parseCourseJson(text, path) {
@@ -173,7 +176,7 @@ export default function CourseBundleImport({ categories, addCategory, onBack }) 
       const duplicates = titles.filter((title) => existingTitles.has(normalizeName(title)));
       if (duplicates.length) throw new Error(`Quyidagi kurslar allaqachon mavjud, takroran import qilinmadi: ${duplicates.slice(0, 5).join(', ')}${duplicates.length > 5 ? '…' : ''}`);
 
-      let categoryRows = Array.isArray(categories) ? [...categories] : [];
+      let categoryRows = validCategoryRows(categories);
       let categoryMap = new Map(categoryRows.map((row) => [normalizeName(row.name), row.id]));
       const neededNames = [...new Set(docs.map((doc) => doc.program.categoryName.trim()))];
       const missingNames = neededNames.filter((name) => !categoryMap.has(normalizeName(name)));
@@ -185,7 +188,7 @@ export default function CourseBundleImport({ categories, addCategory, onBack }) 
       if (missingNames.length) {
         const fetched = await supabase.from('categories').select('id,name').in('name', missingNames);
         checkResult(fetched, 'Yangi sohalarni topish');
-        categoryRows = [...categoryRows, ...(fetched.data || [])];
+        categoryRows = [...categoryRows, ...validCategoryRows(fetched.data)];
         categoryMap = new Map(categoryRows.map((row) => [normalizeName(row.name), row.id]));
       }
       const unresolved = neededNames.filter((name) => !categoryMap.get(normalizeName(name)));
