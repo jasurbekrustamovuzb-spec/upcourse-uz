@@ -3,7 +3,7 @@ import {
   BookOpen, ListChecks, MessageCircle, Info, Plus, X, Check,
   ChevronRight, ArrowLeft, Trash2, Award, Loader2,
   Paperclip, RotateCcw, MoreVertical, Pencil, CheckCircle2, Users, Search,
-  Sun, Moon, LogIn, LogOut, UserCircle2, ShieldCheck, Lock, Clock3, Home, Settings, Share2,
+  Sun, Moon, Bell, LogIn, LogOut, UserCircle2, ShieldCheck, Lock, Clock3, Home, Settings, Share2,
   Trophy, Medal, Coins, ShoppingBag, Tag, Image as ImageIcon, Calculator, FileText, Compass, Maximize2, Zap, Gift, Star, Gem, Crown, Repeat2
 } from 'lucide-react';
 import { supabase, signInWithGoogle, switchGoogleAccount, signOut as sbSignOut } from './supabaseClient';
@@ -4655,41 +4655,80 @@ export default function App() {
         </div>
       )}
 
-      {/* Ixcham top-bar (Instagram/Telegram uslubida) — bosh sahifada brend, boshqa bo'limlarda o'sha bo'lim nomi */}
-      {!readingActive && <header className="sticky top-0 z-30 md:hidden" style={{ background: `linear-gradient(180deg, ${C.cover}, ${C.coverDeep})` }}>
-        <div className="max-w-5xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between">
-          {tab === 'kurslar' ? (
-            <div className="flex items-center gap-2 min-w-0">
-              <BrandMark size={28} />
-              <span className="text-lg truncate" style={{ ...fontDisplay, color: C.white, fontWeight: 700 }}>UpCourse Uz</span>
+      {/* Mobil bosh sahifa: oq va ixcham navigatsiya */}
+      {!readingActive && (
+        <header
+          className={`sticky top-0 z-30 md:hidden ${tab === 'kurslar' ? 'uc-home-mobile-header' : ''}`}
+          style={{
+            background: tab === 'kurslar' ? C.surface : `linear-gradient(180deg, ${C.cover}, ${C.coverDeep})`,
+            borderBottom: tab === 'kurslar' ? `1px solid ${C.rule}` : undefined,
+          }}
+        >
+          <div className={`max-w-5xl mx-auto px-5 sm:px-8 ${tab === 'kurslar' ? 'h-[68px]' : 'h-14'} flex items-center justify-between`}>
+            {tab === 'kurslar' ? (
+              <div className="flex items-center gap-2 min-w-0">
+                <BrandMark size={34} />
+                <span className="text-xl truncate" style={{ ...fontBody, color: C.ink, fontWeight: 750, letterSpacing: '-.03em' }}>Upcourse</span>
+              </div>
+            ) : (
+              (() => {
+                const meta = getTabMeta(tab);
+                const Icon = meta.icon;
+                return (
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Icon size={18} style={{ color: C.gold, flexShrink: 0 }} />
+                    <span className="text-base truncate" style={{ ...fontDisplay, color: C.white, fontWeight: 600 }}>{meta.label}</span>
+                  </div>
+                );
+              })()
+            )}
+            <div className="ml-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setGlobalSearchOpen(true)}
+                aria-label="Kurslar, testlar va profillarni qidirish"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                style={tab === 'kurslar' ? { color: C.ink, background: 'transparent' } : { color: C.goldSoft, border: `1px solid ${C.coverLine}` }}
+              >
+                <Search size={21} />
+              </button>
+              {tab === 'kurslar' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setLearningTasksOpen(true)}
+                    aria-label="Topshiriqlar va eslatmalar"
+                    className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                    style={{ color: C.ink, background: 'transparent' }}
+                  >
+                    <Bell size={21} strokeWidth={1.8} />
+                    <span aria-hidden="true" style={{ position: 'absolute', right: 7, top: 6, width: 8, height: 8, borderRadius: 999, background: '#F06D58', border: `1.5px solid ${C.surface}` }} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goTo('profil')}
+                    aria-label="Profilni ochish"
+                    className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                    style={{ color: C.ink, background: '#EEF1F5', border: `1px solid ${C.rule}` }}
+                  >
+                    <span aria-hidden="true" className="text-sm font-semibold">{String(profile?.firstName || session?.user?.email || 'U').trim().slice(0, 1).toUpperCase() || 'U'}</span>
+                    <span aria-hidden="true" style={{ position: 'absolute', right: 0, bottom: 0, width: 9, height: 9, borderRadius: 999, background: '#42A878', border: `1.5px solid ${C.surface}` }} />
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={toggleTheme}
+                  aria-label={theme === 'dark' ? 'Kunduzgi rejimga oʻtish' : 'Tungi rejimga oʻtish'}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2"
+                  style={{ border: `1px solid ${C.coverLine}`, color: C.goldSoft, outlineColor: C.gold }}
+                >
+                  {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+                </button>
+              )}
             </div>
-          ) : (
-            (() => {
-              const meta = getTabMeta(tab);
-              const Icon = meta.icon;
-              return (
-                <div className="flex items-center gap-2 min-w-0">
-                  <Icon size={18} style={{ color: C.gold, flexShrink: 0 }} />
-                  <span className="text-base truncate" style={{ ...fontDisplay, color: C.white, fontWeight: 600 }}>{meta.label}</span>
-                </div>
-              );
-            })()
-          )}
-          <button type="button" onClick={() => setGlobalSearchOpen(true)} aria-label="Kurslar, testlar va profillarni qidirish" className="ml-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ color: C.goldSoft, border: `1px solid ${C.coverLine}` }}>
-            <Search size={18} />
-          </button>
-          {!readingActive && (
-            <button
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Kunduzgi rejimga oʻtish' : 'Tungi rejimga oʻtish'}
-              className="md:hidden w-8 h-8 flex items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 flex-shrink-0"
-              style={{ border: `1px solid ${C.coverLine}`, color: C.goldSoft, outlineColor: C.gold }}
-            >
-              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-            </button>
-          )}
-        </div>
-      </header>}
+          </div>
+        </header>
+      )}
 
       {/* Content */}
       <main className={tab === 'arena' ? "flex-1 w-full px-2 sm:px-4 pt-3 pb-6" : readingActive ? "flex-1 max-w-5xl mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-6 w-full" : "flex-1 max-w-5xl mx-auto px-5 sm:px-8 pt-4 pb-8 w-full"}>
@@ -4863,17 +4902,22 @@ export default function App() {
 
       </div>
 
-      {/* Mobil pastki navigatsiya paneli: beshta bo‘lim teng kenglikda */}
+      {/* Mobil pastki navigatsiya: bosh sahifada oq tab-bar */}
       {!readingActive && (
         <nav
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 flex items-center px-1.5 pb-[max(6px,env(safe-area-inset-bottom))] pt-2"
-          style={{ background: `linear-gradient(180deg, ${C.cover}, ${C.coverDeep})`, boxShadow: '0 -6px 20px rgba(15,61,46,0.25)' }}
+          className={`md:hidden fixed bottom-0 inset-x-0 z-40 flex items-center px-1.5 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 ${tab === 'kurslar' ? 'uc-home-bottom-nav' : ''}`}
+          style={{
+            background: tab === 'kurslar' ? C.surface : `linear-gradient(180deg, ${C.cover}, ${C.coverDeep})`,
+            boxShadow: tab === 'kurslar' ? '0 -4px 16px rgba(23,32,51,.06)' : '0 -6px 20px rgba(15,61,46,0.25)',
+            borderTop: tab === 'kurslar' ? `1px solid ${C.rule}` : undefined,
+          }}
           aria-label="Asosiy navigatsiya"
         >
           {TABS.map((t) => {
             const Icon = t.icon;
             const activeTab = tab === t.id;
             const label = t.id === 'arena' ? 'Arena' : t.label;
+            const homeTabBar = tab === 'kurslar';
             return (
               <button
                 key={t.id}
@@ -4881,13 +4925,19 @@ export default function App() {
                 aria-current={activeTab ? 'page' : undefined}
                 className="nav-btn flex flex-1 min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-1.5 rounded-2xl focus-visible:outline focus-visible:outline-2"
                 style={{
-                  color: activeTab ? C.cover : 'rgba(251,250,243,0.72)',
-                  background: activeTab ? C.gold : 'transparent',
+                  color: homeTabBar ? (activeTab ? C.ink : C.inkSoft) : (activeTab ? C.cover : 'rgba(251,250,243,0.72)'),
+                  background: activeTab && !homeTabBar ? C.gold : 'transparent',
                   outlineColor: C.gold,
                 }}
               >
-                <Icon size={19} strokeWidth={activeTab ? 2.3 : 1.8} />
-                <span className="text-[10px] leading-tight whitespace-nowrap" style={{ ...fontBody, fontWeight: activeTab ? 600 : 400 }}>{label}</span>
+                <span className="relative flex items-center justify-center">
+                  <Icon size={19} strokeWidth={activeTab ? 2.3 : 1.8} />
+                  {homeTabBar && activeTab && <i aria-hidden="true" style={{ position: 'absolute', top: -2, right: -3, width: 8, height: 8, borderRadius: 999, background: '#F06D58', border: `1px solid ${C.surface}` }} />}
+                </span>
+                <span
+                  className="text-[10px] leading-tight whitespace-nowrap"
+                  style={{ ...fontBody, fontWeight: activeTab ? 600 : 400, color: homeTabBar ? (activeTab ? C.gold : C.inkSoft) : undefined }}
+                >{label}</span>
               </button>
             );
           })}
