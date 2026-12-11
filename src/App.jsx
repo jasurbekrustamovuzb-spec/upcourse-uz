@@ -56,10 +56,10 @@ if (isSharedTestEntry) void import('./DeferredTestsView.jsx').catch(() => {});
 function LiveEntryLoading() {
   return (
     <div role="status" aria-live="polite" style={{ minHeight: '65vh', display: 'grid', placeItems: 'center', padding: '24px 12px' }}>
-      <div style={{ width: 'min(100%, 380px)', padding: '28px 24px', borderRadius: 22, textAlign: 'center', background: '#FBFAF3', border: '1px solid #B7C4AE', boxShadow: '0 16px 44px rgba(31,61,43,.08)' }}>
-        <div style={{ width: 48, height: 48, margin: '0 auto 14px', borderRadius: 16, display: 'grid', placeItems: 'center', color: '#1F3D2B', background: '#DCC28F', fontSize: 23 }} aria-hidden="true">◉</div>
-        <div style={{ font: "700 20px Georgia, 'Times New Roman', serif", color: '#1F3D2B' }}>Jonli testga ulanish</div>
-        <div style={{ marginTop: 8, color: '#5C6152', font: '14px/1.5 system-ui, sans-serif' }}>Xona tayyorlanmoqda. Bir oz kuting.</div>
+      <div style={{ width: 'min(100%, 380px)', padding: '28px 24px', borderRadius: 22, textAlign: 'center', background: '#FFFFFF', border: '1px solid #DDE2EF', boxShadow: '0 16px 44px rgba(31,61,43,.08)' }}>
+        <div style={{ width: 48, height: 48, margin: '0 auto 14px', borderRadius: 16, display: 'grid', placeItems: 'center', color: '#2B3FA8', background: '#FFD3C9', fontSize: 23 }} aria-hidden="true">◉</div>
+        <div style={{ font: "700 20px Georgia, 'Times New Roman', serif", color: '#2B3FA8' }}>Jonli testga ulanish</div>
+        <div style={{ marginTop: 8, color: '#556079', font: '14px/1.5 system-ui, sans-serif' }}>Xona tayyorlanmoqda. Bir oz kuting.</div>
       </div>
     </div>
   );
@@ -81,22 +81,22 @@ function LiveEntryLoading() {
 /*  qo'llaniladi.                                                     */
 /* ------------------------------------------------------------------ */
 const LIGHT_PALETTE = {
-  cover: '#1F3D2B',
-  coverDeep: '#153020',
-  coverLine: 'rgba(184,134,59,0.42)',
-  paper: '#F0EDE0',
-  paperSoft: '#F7F5EA',
-  rule: '#C7C5B2',
+  cover: '#2B3FA8',
+  coverDeep: '#1E2C7A',
+  coverLine: 'rgba(232,96,74,0.42)',
+  paper: '#F5F7FC',
+  paperSoft: '#FAFBFE',
+  rule: '#DDE2EF',
   red: '#A8433A',
-  gold: '#A97931',
-  goldSoft: '#DCC28F',
-  ink: '#222A24',
-  inkSoft: '#5C6152',
-  white: '#FBFAF3',
-  surface: '#FBFAF3',
+  gold: '#D4503A',
+  goldSoft: '#FFD3C9',
+  ink: '#172033',
+  inkSoft: '#556079',
+  white: '#FFFFFF',
+  surface: '#FFFFFF',
   successTint: 'rgba(49,91,62,0.10)',
   dangerTint: 'rgba(168,67,58,0.10)',
-  selectedTint: 'rgba(184,134,59,0.08)',
+  selectedTint: 'rgba(232,96,74,0.08)',
   dangerBannerTint: 'rgba(168,67,58,0.08)',
   accent: '#42627A',
   live: '#C9622A',
@@ -112,19 +112,19 @@ const LIGHT_PALETTE = {
 };
 
 const DARK_PALETTE = {
-  cover: '#234B35',
-  coverDeep: '#173624',
+  cover: '#33489F',
+  coverDeep: '#22306E',
   coverLine: 'rgba(184,194,160,0.30)',
-  paper: '#171E19',
-  paperSoft: '#202922',
-  rule: '#526256',
+  paper: '#0F1424',
+  paperSoft: '#161D31',
+  rule: '#34405E',
   red: '#E08A7D',
-  gold: '#D1AE6C',
-  goldSoft: '#D8C08D',
-  ink: '#E8EDE8',
-  inkSoft: '#BAC6BC',
+  gold: '#FF8E7A',
+  goldSoft: '#FFC2B5',
+  ink: '#E9ECF6',
+  inkSoft: '#B4BDD4',
   white: '#F0F4F0',
-  surface: '#252F28',
+  surface: '#1B2338',
   successTint: 'rgba(94,168,118,0.17)',
   dangerTint: 'rgba(224,138,125,0.17)',
   selectedTint: 'rgba(212,172,110,0.13)',
@@ -154,40 +154,7 @@ const FEATURED_COURSE_FALLBACK = {
 };
 
 function BrandMark({ size = 28 }) {
-  return (
-    <span
-      aria-hidden="true"
-      style={{
-        width: size,
-        height: size,
-        flexShrink: 0,
-        display: 'inline-grid',
-        placeItems: 'center',
-        position: 'relative',
-        border: `2px solid ${C.goldSoft}`,
-        borderRadius: `${Math.round(size * 0.28)}px ${Math.round(size * 0.28)}px ${Math.round(size * 0.34)}px ${Math.round(size * 0.34)}px`,
-        color: C.goldSoft,
-        fontFamily: "Georgia, 'Times New Roman', serif",
-        fontSize: Math.round(size * 0.68),
-        fontWeight: 700,
-        lineHeight: 1,
-        paddingBottom: Math.round(size * 0.09),
-      }}
-    >
-      U
-      <span
-        style={{
-          position: 'absolute',
-          bottom: Math.max(3, Math.round(size * 0.15)),
-          left: '25%',
-          right: '25%',
-          height: 1.5,
-          borderRadius: 2,
-          background: C.goldSoft,
-        }}
-      />
-    </span>
-  );
+  return <img src="/favicon.svg" alt="" aria-hidden="true" width={size} height={size} style={{ flexShrink: 0 }} />;
 }
 
 export const fontDisplay = { fontFamily: "Georgia, 'Times New Roman', serif" };
@@ -995,7 +962,7 @@ export const profileFromRow = (r) => {
    hozircha rasm yuklash tizimi yo'q, shuning uchun foydalanuvchi
    shu tayyor ranglardan birini tanlaydi. */
 export const BANNER_PRESETS = {
-  green: { from: '#1F3D2B', to: '#3C6B4A', label: 'Yashil' },
+  green: { from: '#2B3FA8', to: '#3C6B4A', label: 'Yashil' },
   gold: { from: '#8A611E', to: '#D4AC6E', label: 'Oltin' },
   maroon: { from: '#5A2320', to: '#A8433A', label: 'Malla-qizil' },
   navy: { from: '#16283D', to: '#2E4E73', label: 'Ko\u2018k' },
@@ -1443,7 +1410,7 @@ function IndependenceBadge({ size = 168 }) {
         <circle cx="100" cy="100" r="82" fill="url(#badgeCenter)" stroke="#F3D999" strokeWidth="2" />
         <circle cx="100" cy="100" r="74" fill="none" stroke="#D4AC6E" strokeWidth="1" opacity="0.6" />
         <text x="100" y="62" textAnchor="middle" fontSize="12" letterSpacing="2" fill="#D4AC6E" fontFamily="'IBM Plex Mono', monospace">MUSTAQILLIK</text>
-        <text x="100" y="118" textAnchor="middle" fontSize="52" fontWeight="700" fill="#FBFAF3" fontFamily="'Fraunces', serif">35</text>
+        <text x="100" y="118" textAnchor="middle" fontSize="52" fontWeight="700" fill="#FFFFFF" fontFamily="'Fraunces', serif">35</text>
         <text x="100" y="140" textAnchor="middle" fontSize="12" letterSpacing="3" fill="#D4AC6E" fontFamily="'IBM Plex Mono', monospace">YIL</text>
       </svg>
       <div className="-mt-1 rounded-sm overflow-hidden" style={{ boxShadow: '0 3px 10px rgba(0,0,0,0.25)' }}>
@@ -1460,8 +1427,8 @@ function MiniIndependenceBadge({ size = 18, title }) {
     <span title={title || "Mustaqillik bayrami — 35 yil"} className="inline-flex flex-shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
         <circle cx="20" cy="20" r="19" fill="#D4AC6E" />
-        <circle cx="20" cy="20" r="15.5" fill="#1F3D2B" />
-        <text x="20" y="25" textAnchor="middle" fontSize="14" fontWeight="700" fill="#FBFAF3" fontFamily="'Fraunces', serif">35</text>
+        <circle cx="20" cy="20" r="15.5" fill="#2B3FA8" />
+        <text x="20" y="25" textAnchor="middle" fontSize="14" fontWeight="700" fill="#FFFFFF" fontFamily="'Fraunces', serif">35</text>
       </svg>
     </span>
   );
@@ -1491,7 +1458,7 @@ function ExplorerBadge({ size = 168 }) {
         <text x="100" y="62" textAnchor="middle" fontSize="12" letterSpacing="2" fill="#D4AC6E" fontFamily="'IBM Plex Mono', monospace">KASHFIYOTCHI</text>
         <text x="100" y="152" textAnchor="middle" fontSize="12" letterSpacing="3" fill="#D4AC6E" fontFamily="'IBM Plex Mono', monospace">NISHONI</text>
       </svg>
-      <Compass size={Math.round(size * 0.34)} strokeWidth={1.5} style={{ position: 'absolute', top: '54%', left: '50%', transform: 'translate(-50%, -50%) rotate(15deg)', color: '#FBFAF3' }} />
+      <Compass size={Math.round(size * 0.34)} strokeWidth={1.5} style={{ position: 'absolute', top: '54%', left: '50%', transform: 'translate(-50%, -50%) rotate(15deg)', color: '#FFFFFF' }} />
     </div>
   );
 }
@@ -1502,9 +1469,9 @@ function MiniExplorerBadge({ size = 18, title }) {
     <span title={title || "Kashfiyotchi nishoni"} className="relative inline-flex items-center justify-center flex-shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
         <circle cx="20" cy="20" r="19" fill="#D4AC6E" />
-        <circle cx="20" cy="20" r="15.5" fill="#1F3D2B" />
+        <circle cx="20" cy="20" r="15.5" fill="#2B3FA8" />
       </svg>
-      <Compass size={Math.round(size * 0.52)} strokeWidth={2} style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%) rotate(15deg)', color: '#FBFAF3' }} />
+      <Compass size={Math.round(size * 0.52)} strokeWidth={2} style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%) rotate(15deg)', color: '#FFFFFF' }} />
     </span>
   );
 }
@@ -1519,7 +1486,7 @@ function LearningStepBadge({ size = 168 }) {
         <circle cx="100" cy="100" r="80" fill="#F8F6FF" stroke="#9A86D4" strokeWidth="3" />
         <circle cx="100" cy="100" r="70" fill="none" stroke="#C7BCE7" strokeWidth="1.5" />
         <path d="M100 77c-14-9-29-10-43-5v44c14-5 29-4 43 5m0-44c14-9 29-10 43-5v44c-14-5-29-4-43 5m0-44v44" fill="none" stroke="#65539A" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="m100 46 4 8 9 1-6.5 6 1.7 9-8.2-4.5-8.2 4.5 1.7-9-6.5-6 9-1z" fill="#B8863B" />
+        <path d="m100 46 4 8 9 1-6.5 6 1.7 9-8.2-4.5-8.2 4.5 1.7-9-6.5-6 9-1z" fill="#E8604A" />
         <text x="100" y="148" textAnchor="middle" fontSize="12" letterSpacing="2" fill="#65539A" fontFamily="'IBM Plex Mono', monospace">BILIMGA QADAM</text>
       </svg>
     </div>
@@ -1598,7 +1565,7 @@ const RATING_BADGE_STYLE = {
   debut: { title: 'Birinchi qadam', color: '#9A6642', Icon: Award },
   bronze: { title: 'Bronza', color: '#9A6642', Icon: Medal },
   silver: { title: 'Kumush', color: '#718096', Icon: Medal },
-  gold: { title: 'Oltin', color: '#B8863B', Icon: Trophy },
+  gold: { title: 'Oltin', color: '#E8604A', Icon: Trophy },
   platinum: { title: 'Platina', color: '#477C8A', Icon: Star },
   diamond: { title: 'Olmos', color: '#4776B5', Icon: Gem },
   legend: { title: 'Afsona', color: '#8D5CBD', Icon: Crown },
@@ -2171,7 +2138,7 @@ export function PinnedAddButton({ icon: Icon, label, onClick }) {
   return (
     <div className="pointer-events-none fixed right-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 md:bottom-5">
       <button type="button" onClick={onClick} aria-label={label} title={label} className="pointer-events-auto inline-flex h-12 items-center gap-2.5 rounded-xl border px-4 text-xs font-semibold transition-colors hover:brightness-105 focus-visible:outline focus-visible:outline-2" style={{ ...fontBody, color: tone.color, background: tone.soft, borderColor: tone.line, outlineColor: C.gold, boxShadow: theme === 'dark' ? '0 5px 14px rgba(0,0,0,.18)' : '0 4px 12px rgba(31,61,43,.10)' }}>
-        <span className="relative inline-flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: theme === 'dark' ? '#25352B' : '#FBFAF3', color: tone.color }}><Icon size={15} /><Plus size={9} className="absolute -right-0.5 -top-0.5 rounded-full" style={{ background: tone.soft, color: tone.color }} /></span>
+        <span className="relative inline-flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: theme === 'dark' ? '#25352B' : '#FFFFFF', color: tone.color }}><Icon size={15} /><Plus size={9} className="absolute -right-0.5 -top-0.5 rounded-full" style={{ background: tone.soft, color: tone.color }} /></span>
         {label}
       </button>
     </div>

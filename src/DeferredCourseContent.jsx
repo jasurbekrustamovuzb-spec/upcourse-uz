@@ -178,7 +178,7 @@ function YouTubeEmbed({ url }) {
 function PlayIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-      <path d="M8 5.5v13l11-6.5-11-6.5z" fill="#FBFAF3" />
+      <path d="M8 5.5v13l11-6.5-11-6.5z" fill="#FFFFFF" />
     </svg>
   );
 }

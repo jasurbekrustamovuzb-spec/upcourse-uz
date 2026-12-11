@@ -6,7 +6,7 @@ import { signInWithGoogle, supabase } from './supabaseClient';
 const DIVISIONS = [
   { id: 'bronze', name: 'Bronza', color: '#9A6642', range: '0–999 ball' },
   { id: 'silver', name: 'Kumush', color: '#718096', range: '1 000+ ball' },
-  { id: 'gold', name: 'Oltin', color: '#B8863B', range: '2 500+ ball' },
+  { id: 'gold', name: 'Oltin', color: '#E8604A', range: '2 500+ ball' },
   { id: 'platinum', name: 'Platina', color: '#477C8A', range: '5 000+ ball' },
   { id: 'diamond', name: 'Olmos', color: '#4776B5', range: '9 000+ ball' },
   { id: 'legend', name: 'Afsona', color: '#8D5CBD', range: '15 000+ ball' },

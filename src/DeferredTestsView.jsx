@@ -1250,10 +1250,10 @@ export function QuizView({ test, onExit, onNextTest, nextTest, effectivePrefs, f
 function LiveEntryLoading() {
   return (
     <div role="status" aria-live="polite" style={{ minHeight: '65vh', display: 'grid', placeItems: 'center', padding: '24px 12px' }}>
-      <div style={{ width: 'min(100%, 380px)', padding: '28px 24px', borderRadius: 22, textAlign: 'center', background: '#FBFAF3', border: '1px solid #B7C4AE', boxShadow: '0 16px 44px rgba(31,61,43,.08)' }}>
-        <div style={{ width: 48, height: 48, margin: '0 auto 14px', borderRadius: 16, display: 'grid', placeItems: 'center', color: '#1F3D2B', background: '#DCC28F', fontSize: 23 }} aria-hidden="true">◉</div>
-        <div style={{ font: "700 20px Georgia, 'Times New Roman', serif", color: '#1F3D2B' }}>Jonli testga ulanish</div>
-        <div style={{ marginTop: 8, color: '#5C6152', font: '14px/1.5 system-ui, sans-serif' }}>Xona tayyorlanmoqda. Bir oz kuting.</div>
+      <div style={{ width: 'min(100%, 380px)', padding: '28px 24px', borderRadius: 22, textAlign: 'center', background: '#FFFFFF', border: '1px solid #DDE2EF', boxShadow: '0 16px 44px rgba(31,61,43,.08)' }}>
+        <div style={{ width: 48, height: 48, margin: '0 auto 14px', borderRadius: 16, display: 'grid', placeItems: 'center', color: '#2B3FA8', background: '#FFD3C9', fontSize: 23 }} aria-hidden="true">◉</div>
+        <div style={{ font: "700 20px Georgia, 'Times New Roman', serif", color: '#2B3FA8' }}>Jonli testga ulanish</div>
+        <div style={{ marginTop: 8, color: '#556079', font: '14px/1.5 system-ui, sans-serif' }}>Xona tayyorlanmoqda. Bir oz kuting.</div>
       </div>
     </div>
   );

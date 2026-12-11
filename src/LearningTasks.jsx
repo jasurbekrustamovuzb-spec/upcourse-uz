@@ -8,7 +8,7 @@ function LearningBadgePreview() {
         <circle cx="32" cy="32" r="28" fill="#F8F6FF" stroke="#9A86D4" strokeWidth="2" />
         <circle cx="32" cy="32" r="23" fill="none" stroke="#C7BCE7" strokeWidth="1.2" />
         <path d="M32 26c-5-3-10-4-15-2v16c5-2 10-1 15 2m0-16c5-3 10-4 15-2v16c-5-2-10-1-15 2m0-16v16" fill="none" stroke="#65539A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="m32 8 2.1 4.1 4.5.6-3.3 3.2.8 4.5-4.1-2.2-4.1 2.2.8-4.5-3.3-3.2 4.5-.6z" fill="#B8863B" />
+        <path d="m32 8 2.1 4.1 4.5.6-3.3 3.2.8 4.5-4.1-2.2-4.1 2.2.8-4.5-3.3-3.2 4.5-.6z" fill="#E8604A" />
       </svg>
     </span>
   );
