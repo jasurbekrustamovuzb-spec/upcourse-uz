@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BarChart3, BookOpen, Eye, Gift, Lightbulb, ListChecks, Loader2, Pencil, Play, Plus, Search, Share2, Trash2, X , SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, BarChart3, BookOpen, Eye, Lightbulb, ListChecks, Loader2, MessageCircle, Pencil, Play, Plus, Search, Share2, Trash2, X, SlidersHorizontal } from 'lucide-react';
 import { AuthorLine, NavContext, buildShareUrl, shareItem } from '../App.jsx';
 import { LANGUAGES, LEVELS, formatMinutes, percent } from './cp-data.js';
 import { bannerFor, guessBannerKey } from './banners.js';
@@ -12,6 +12,8 @@ import './home.css';
 export const isTopic = (p) => !!p.legacy || String(p.id).startsWith('legacy-');
 export const topicKey = (p) => p.legacyCourseId || String(p.id).slice('legacy-'.length);
 const sortByTitle = (a, b) => (a.title || '').localeCompare(b.title || '', 'en', { numeric: true, sensitivity: 'base' });
+const MONEY_TOPIC_RE = /(moliya|iqtisod|invest|budjet|soliq|pul|narxlash|foyda|financial|finance|excel|unit economics|cash flow)/i;
+const CAREER_TOPIC_RE = /(kasb|ish,|ish va|tadbirkor|freelance|marketing|savdo|marketplace|e-commerce|ux|product|project|hr|video|biznes|raqamli xizmat)/i;
 
 function Modal({ title, onClose, children }) {
   const ref = useRef(null);
@@ -105,10 +107,15 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
       .map((p) => ({ kind: 'course', id: p.id, program: p }));
     return [...sohaCards, ...courseCards];
   }, [groups, courses, q]);
-  const TOPICS = [['all', 'Barchasi'], ['ai', 'AI va texnologiyalar'], ['lang', 'Tillar'], ['money', 'Moliya va iqtisodiyot'], ['other', 'Boshqa']];
+  const TOPICS = [['all', 'Barchasi'], ['ai', 'AI va texnologiyalar'], ['lang', 'Tillar'], ['career', 'Kasblar'], ['money', 'Moliya']];
   const topicOf = (c) => {
-    const key = guessBannerKey(c.group?.name || c.program?.title || c.title || '');
-    return key === 'it' || key === 'tech' ? 'ai' : key === 'lang' ? 'lang' : key === 'eco' ? 'money' : 'other';
+    const name = c.group?.name || c.program?.title || c.title || '';
+    const key = guessBannerKey(name);
+    if (key === 'it' || key === 'tech') return 'ai';
+    if (key === 'lang') return 'lang';
+    if (MONEY_TOPIC_RE.test(name)) return 'money';
+    if (CAREER_TOPIC_RE.test(name)) return 'career';
+    return key === 'eco' ? 'money' : 'career';
   };
   const shown = topic === 'all' ? cards : cards.filter((c) => topicOf(c) === topic);
   const totalCards = groups.length + courses.length;
@@ -202,7 +209,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
     <CpRoot>
       <section className="ch-hero" aria-labelledby="ch-hero-title">
         <h2 id="ch-hero-title" className="ch-h">Bugun nimani o‘rganamiz?</h2>
-        <p>Kursni tanlang va mavzularni birma-birdan o‘zlashtiring.</p>
+        <p>Kursni tanlang va mavzularni birma-bir o‘zlashtiring.</p>
         {resume && (
           <button type="button" className="ch-resume" onClick={() => onOpen(resume.id)}>
             <Play size={22} style={{ flex: 'none', color: 'var(--ch-ac)' }} />
@@ -215,7 +222,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
         )}
         <div className="ch-hero-actions">
           <button type="button" className="ch-pill" onClick={() => setModal({ type: 'all' })}><BarChart3 size={16} /> Statistika</button>
-          {onOpenTasks && <button type="button" className="ch-pill" onClick={onOpenTasks} aria-label={`Topshiriqlar va sovg‘a. ${learningTaskComplete ? '1/1 bajarildi' : '0/1 bajarildi'}`}><ListChecks size={16} /> Topshiriqlar <Gift size={15} /></button>}
+          {onOpenTasks && <button type="button" className="ch-pill" onClick={onOpenTasks} aria-label={`Topshiriqlar va sovg‘a. ${learningTaskComplete ? '1/1 bajarildi' : '0/1 bajarildi'}`}><ListChecks size={16} /> Topshiriqlar</button>}
           <button type="button" className="ch-pill main" disabled={schemaUnavailable} title={schemaUnavailable ? 'Kurs bazasini yangilagandan so‘ng ochiladi' : ''} onClick={() => (userId ? onCreate() : requireAccount())}><Plus size={16} /> Kurs qo‘shish</button>
         </div>
       </section>
@@ -225,7 +232,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
       <div className="ch-bar">
         <label className="ch-search">
           <Search size={18} />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Kurs yoki mavzu qidiring" aria-label="Qidirish" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Kurs yoki mavzu qidiring…" aria-label="Qidirish" />
         </label>
         <button type="button" className="ch-filter" aria-label="Filtr" aria-expanded={showFilter} onClick={() => setShowFilter((v) => !v)}><SlidersHorizontal size={18} /></button>
       </div>
@@ -249,7 +256,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
         </div>
       ) : (
         <>
-          <p className="ch-count">{shown.length} ta kurs</p>
+          <p className="ch-count">{shown.length} ta kurs mavjud</p>
           <div className="ch-grid">
             {shown.map((c, index) => {
               if (c.kind === 'soha') {
@@ -268,15 +275,16 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
                       </div>
                     </div>
                     <div className="ch-card-body">
+                      <span className="ch-level-tag">Boshlang‘ich</span>
                       <h3 className="ch-h"><button type="button" onClick={() => onOpenSoha(g.id)} style={{ all: 'unset', cursor: 'pointer' }}>{g.name}</button></h3>
-                      <div className="ch-meta"><span><BookOpen size={13} /> {total} ta mavzu</span><span><ListChecks size={13} /> {sumTests(g)} ta test</span></div>
+                      <div className="ch-meta"><span><BookOpen size={13} /> {total} ta mavzu</span><span><ListChecks size={13} /> {sumTests(g)} ta test</span><span><MessageCircle size={13} /> O‘zbekcha</span></div>
                       {g.authorId && <AuthorLine authorId={g.authorId} className="text-xs" />}
                       <div className="ch-prog">
                         <div className="ch-bar2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent(d, total)} aria-label="O‘zlashtirish"><i style={{ width: `${percent(d, total)}%` }} /></div>
                         <span>{d} / {total} mavzu o‘zlashtirildi</span>
                       </div>
                       <div className="ch-actions">
-                        <button type="button" className="ch-go" onClick={() => (next ? onStart(next.id) : onOpenSoha(g.id))}><Play size={15} fill="currentColor" /> {started ? 'Davom etish' : 'Boshlash'}</button>
+                        <button type="button" className="ch-go" onClick={() => (next ? onStart(next.id) : onOpenSoha(g.id))}><ArrowRight size={16} /> {started ? 'Davom etish' : 'Boshlash'}</button>
                         <button type="button" className="ch-icon-btn" aria-label={`${g.name} kursini ko‘rish`} title="Ko‘rish" onClick={() => onOpenSoha(g.id)}><Eye size={18} /></button>
                         <button type="button" className="ch-icon-btn" aria-label={`${g.name} statistikasi`} title="Statistika" onClick={() => setModal({ type: 'soha', id: g.id })}><BarChart3 size={18} /></button>
                       </div>
@@ -303,9 +311,10 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
                     {(p.status !== 'approved' || catName) && <span className="ch-banner-tag">{p.status === 'pending' ? 'Tekshirilmoqda' : p.status === 'private' ? 'Maxfiy' : catName}</span>}
                   </div>
                   <div className="ch-card-body">
+                    <span className="ch-level-tag">{lvl.label}</span>
                     <h3 className="ch-h"><button type="button" onClick={() => onOpen(p.id)} style={{ all: 'unset', cursor: 'pointer' }}>{p.title}</button></h3>
                     {p.subtitle && <p>{p.subtitle}</p>}
-                    <div className="ch-meta"><span>{lvl.label}</span><span><BookOpen size={13} /> {st.lessons || 0} dars</span>{(st.quizzes || 0) > 0 && <span><ListChecks size={13} /> {st.quizzes} test</span>}</div>
+                    <div className="ch-meta"><span><BookOpen size={13} /> {st.lessons || 0} dars</span>{(st.quizzes || 0) > 0 && <span><ListChecks size={13} /> {st.quizzes} test</span>}<span><MessageCircle size={13} /> {p.language === 'uz' ? 'O‘zbekcha' : (LANGUAGES[p.language] || p.language)}</span></div>
                     {p.author_id && <AuthorLine authorId={p.author_id} className="text-xs" />}
                     {enrolled && (
                       <div className="ch-prog">
@@ -314,7 +323,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
                       </div>
                     )}
                     <div className="ch-actions">
-                      <button type="button" className="ch-go" onClick={() => onStart(p.id)}><Play size={15} fill="currentColor" /> {enrolled ? (pr === 100 ? 'Qayta ko‘rish' : 'Davom etish') : 'Boshlash'}</button>
+                      <button type="button" className="ch-go" onClick={() => onStart(p.id)}><ArrowRight size={16} /> {enrolled ? (pr === 100 ? 'Qayta ko‘rish' : 'Davom etish') : 'Boshlash'}</button>
                       <button type="button" className="ch-icon-btn" aria-label={`${p.title} kursini ko‘rish`} title="Ko‘rish" onClick={() => onOpen(p.id)}><Eye size={18} /></button>
                       <button type="button" className="ch-icon-btn" aria-label={`${p.title} statistikasi`} title="Statistika" onClick={() => setModal({ type: 'course', id: p.id })}><BarChart3 size={18} /></button>
                     </div>

@@ -184,3 +184,50 @@
 .cp-root .ch-go, .cp-root .ch-pill.main { background: #D4503A; border-color: #D4503A; color: #fff; border-radius: 8px; }
 .sp-head { border-radius: 14px; }
 .sp-head .ch-banner { height: clamp(170px, 22vw, 230px); }
+
+
+/* Mobil bosh sahifa: rasmda ko‘rsatilgan ixcham o‘rganish oqimi */
+@media (max-width: 639px) {
+  .ch-hero {
+    padding: 18px 16px 16px;
+    border-radius: 16px;
+    border: 1px solid #D9E0EB;
+    background: linear-gradient(115deg, #F7FAFD 0%, #FFF1ED 100%);
+    box-shadow: 0 4px 14px rgba(23, 32, 51, .07);
+    gap: 10px;
+  }
+  .ch-hero h2 { font-size: clamp(22px, 6vw, 26px); line-height: 1.2; letter-spacing: -.025em; }
+  .ch-hero p { max-width: 34ch; font-size: 14px; line-height: 1.5; }
+  .ch-hero-actions { display: grid; grid-template-columns: 1fr 1.16fr 1.32fr; gap: 6px; align-items: center; }
+  .ch-hero-actions .ch-pill { min-width: 0; min-height: 38px; justify-content: center; gap: 4px; padding: 5px 7px; font-size: 12px; white-space: nowrap; }
+  .ch-hero-actions .ch-pill svg { width: 14px; height: 14px; flex: none; }
+  .ch-hero-actions .ch-pill.main { border-color: transparent; border-radius: 999px; background: linear-gradient(100deg, #F47761, #F15F4B); }
+  .ch-bar { gap: 10px; margin: 14px 0 12px; }
+  .ch-search input { min-height: 48px; padding-left: 44px; border: 1px solid #D2D8E3; border-radius: 12px; }
+  .ch-filter { width: 48px; min-height: 48px; border-radius: 12px; border-color: #D2D8E3; }
+  .ch-chips { gap: 7px; margin: 12px 0 14px; padding: 0 1px 2px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -ms-overflow-style: none; }
+  .ch-chips::-webkit-scrollbar { display: none; }
+  .ch-chips button { min-height: 38px; padding: 7px 13px; border-radius: 999px; font-size: 13px; scroll-snap-align: start; }
+  .ch-count { margin: 0 0 12px; font-size: 13.5px; }
+  .ch-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .ch-card { border-radius: 16px; border-color: #DBE0E9; box-shadow: 0 2px 10px rgba(23, 32, 51, .08); }
+  .ch-card:hover { transform: none; box-shadow: 0 2px 10px rgba(23, 32, 51, .08); }
+  .ch-banner { min-height: 135px; aspect-ratio: 2.6 / 1; }
+  .ch-banner-tools { top: 12px; right: 12px; gap: 8px; }
+  .ch-banner-tools .ch-icon-btn.glass { width: 38px; height: 38px; border-radius: 10px; }
+  .ch-card-body { gap: 9px; padding: 14px 15px 15px; }
+  .ch-card-body h3 { font-size: 20px; line-height: 1.25; letter-spacing: -.02em; }
+  .ch-level-tag { justify-self: start; display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 8px; background: #FFF0EA; color: #914432; font-size: 12px; font-weight: 650; line-height: 1.2; }
+  .ch-meta { align-items: center; gap: 7px 10px; }
+  .ch-meta span { padding: 0; border-radius: 0; background: transparent; color: var(--cp-soft); font-size: 13px; font-weight: 450; }
+  .ch-prog { gap: 7px; font-size: 12.5px; }
+  .ch-prog .ch-bar2 { height: 7px; background: #E2E5EB; }
+  .ch-actions { margin-top: 2px; }
+  .ch-actions .ch-icon-btn { display: none; }
+  .ch-go { min-height: 44px; border-radius: 10px; background: linear-gradient(100deg, #F47761, #F15F4B); font-size: 14px; }
+  .cp-root[data-theme='dark'] .ch-hero { border-color: var(--ch-line); background: linear-gradient(115deg, #1B2338 0%, #30232A 100%); }
+  .cp-root[data-theme='dark'] .ch-level-tag { background: rgba(240, 117, 93, .14); color: #FFC2B5; }
+}
+@media (max-width: 359px) {
+  .ch-hero-actions .ch-pill { gap: 3px; padding-right: 4px; padding-left: 4px; font-size: 10.5px; }
+}
