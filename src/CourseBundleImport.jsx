@@ -167,7 +167,7 @@ export default function CourseBundleImport({ categories, addCategory, onBack }) 
     const createdTestIds = [];
     try {
       const titles = docs.map((doc) => doc.program.title.trim());
-      const existing = await supabase.from('course_programs').select('title').limit(5000);
+      const existing = await supabase.from('course_programs').select('title').in('title', titles);
       checkResult(existing, 'Mavjud kurslarni tekshirish');
       const existingTitles = new Set((existing.data || []).map((row) => normalizeName(row.title)));
       const duplicates = titles.filter((title) => existingTitles.has(normalizeName(title)));
