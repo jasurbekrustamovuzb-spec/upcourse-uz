@@ -1,9 +1,9 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BarChart3, BookOpen, Eye, Gift, Lightbulb, ListChecks, Loader2, Pencil, Play, Plus, Search, Share2, Trash2, X } from 'lucide-react';
+import { BarChart3, BookOpen, Eye, Gift, Lightbulb, ListChecks, Loader2, Pencil, Play, Plus, Search, Share2, Trash2, X , SlidersHorizontal } from 'lucide-react';
 import { AuthorLine, NavContext, buildShareUrl, shareItem } from '../App.jsx';
 import { LANGUAGES, LEVELS, formatMinutes, percent } from './cp-data.js';
-import { bannerFor } from './banners.js';
+import { bannerFor, guessBannerKey } from './banners.js';
 import { useTopicMastery } from './topic-mastery.js';
 import { CpRoot } from './ui.jsx';
 import './home.css';
@@ -86,6 +86,8 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
   const sg = useSohaGroups({ catalog, categories, userId });
   const { courses, groups, stateOf, sumTests, countState, nextTopic } = sg;
   const [query, setQuery] = useState('');
+  const [topic, setTopic] = useState('all');
+  const [showFilter, setShowFilter] = useState(true);
   const [modal, setModal] = useState(null); // { type: 'all' | 'soha' | 'course', id }
 
   const totalOf = (p) => (stats[p.id]?.lessons || 0) + (stats[p.id]?.quizzes || 0);
@@ -103,6 +105,12 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
       .map((p) => ({ kind: 'course', id: p.id, program: p }));
     return [...sohaCards, ...courseCards];
   }, [groups, courses, q]);
+  const TOPICS = [['all', 'Barchasi'], ['ai', 'AI va texnologiyalar'], ['lang', 'Tillar'], ['money', 'Moliya va iqtisodiyot'], ['other', 'Boshqa']];
+  const topicOf = (c) => {
+    const key = guessBannerKey(c.group?.name || c.program?.title || c.title || '');
+    return key === 'it' || key === 'tech' ? 'ai' : key === 'lang' ? 'lang' : key === 'eco' ? 'money' : 'other';
+  };
+  const shown = topic === 'all' ? cards : cards.filter((c) => topicOf(c) === topic);
   const totalCards = groups.length + courses.length;
 
   const resume = useMemo(() => {
@@ -219,13 +227,20 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
           <Search size={18} />
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Kurs yoki mavzu qidiring" aria-label="Qidirish" />
         </label>
+        <button type="button" className="ch-filter" aria-label="Filtr" aria-expanded={showFilter} onClick={() => setShowFilter((v) => !v)}><SlidersHorizontal size={18} /></button>
       </div>
 
       {error && <div className="cp-note" role="status">{error} <button type="button" className="cp-btn sm" onClick={reload} style={{ marginLeft: 8 }}>Qayta urinish</button></div>}
 
+      {showFilter && (
+        <div className="ch-chips">
+          {TOPICS.map(([id, label]) => <button key={id} type="button" aria-pressed={topic === id} onClick={() => setTopic(id)}>{label}</button>)}
+        </div>
+      )}
+
       {loading && !totalCards ? (
         <div className="ch-empty" aria-busy="true"><Loader2 className="animate-spin" style={{ margin: '0 auto' }} /><p className="cp-soft">Yuklanmoqda…</p></div>
-      ) : cards.length === 0 ? (
+      ) : shown.length === 0 ? (
         <div className="ch-empty">
           <div className="big"><Lightbulb size={28} /></div>
           <h3 className="ch-h" style={{ margin: '0 0 6px', fontSize: 19 }}>{totalCards ? 'Hech narsa topilmadi' : 'Hozircha kurs yo‘q'}</h3>
@@ -234,9 +249,9 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
         </div>
       ) : (
         <>
-          <p className="ch-count">{totalCards} ta kurs</p>
+          <p className="ch-count">{shown.length} ta kurs</p>
           <div className="ch-grid">
-            {cards.map((c, index) => {
+            {shown.map((c, index) => {
               if (c.kind === 'soha') {
                 const g = c.group;
                 const total = g.topics.length;

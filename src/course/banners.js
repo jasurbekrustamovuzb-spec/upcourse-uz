@@ -5,7 +5,7 @@ const wrap = (c1, c2, body, wide = false) => {
   const w = wide ? 1280 : 640;
   const art = wide ? `<g transform='translate(560 0)'>${body}</g><circle cx='260' cy='250' r='170' fill='${W}' opacity='.06'/><circle cx='760' cy='20' r='90' fill='${W}' opacity='.05'/>` : body;
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} 240' preserveAspectRatio='xMidYMid slice'>`
-    + `<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${c1}'/><stop offset='1' stop-color='${c2}'/></linearGradient></defs>`
+    + `<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#131F47'/><stop offset='.55' stop-color='#2B3670'/><stop offset='1' stop-color='#F0705A'/></linearGradient></defs>`
     + `<rect width='${w}' height='240' fill='url(#g)'/>`
     + `<circle cx='${w - 80}' cy='-10' r='130' fill='${W}' opacity='.07'/><circle cx='70' cy='260' r='110' fill='${W}' opacity='.06'/>${art}</svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg).replace(/'/g, '%27')}`;

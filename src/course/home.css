@@ -171,3 +171,16 @@
 .sp-topic .open strong { font-size: 16px; line-height: 1.4; }
 .sp-topic .open small { font-size: 13px; }
 @media (max-width: 760px) { .sp-grid { grid-template-columns: minmax(0, 1fr); } .sp-aside { position: static; order: -1; } }
+
+.ch-hero { background: var(--ch-ac-soft); border: 1px solid var(--ch-line); border-radius: 14px; padding: 24px; }
+.ch-bar { display: flex; gap: 12px; align-items: stretch; }
+.ch-bar .ch-search { flex: 1; }
+.ch-filter { width: 48px; display: grid; place-items: center; border: 1px solid var(--ch-line); border-radius: 12px; background: var(--cp-surface); color: var(--cp-ink); }
+.ch-chips { display: flex; gap: 8px; overflow-x: auto; margin: 14px 0; }
+.ch-chips button { flex: none; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--ch-line); background: var(--cp-surface); color: var(--cp-ink); font-size: 13px; }
+.ch-chips button[aria-pressed='true'] { background: #131A33; border-color: #131A33; color: #fff; }
+.ch-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+.ch-card { border-radius: 14px; }
+.cp-root .ch-go, .cp-root .ch-pill.main { background: #D4503A; border-color: #D4503A; color: #fff; border-radius: 8px; }
+.sp-head { border-radius: 14px; }
+.sp-head .ch-banner { height: clamp(170px, 22vw, 230px); }
