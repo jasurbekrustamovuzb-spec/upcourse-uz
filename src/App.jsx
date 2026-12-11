@@ -4063,7 +4063,7 @@ export default function App() {
     const row = { id: uid(), name: data.name, authorId: session?.user?.id };
     try {
       await sbInsert('categories', categoryToRow(row));
-      setCategories([...categories, row]);
+      setCategories((previous) => previous.some((item) => item.id === row.id) ? previous : [...previous, row]);
       setActionError(null);
       return true;
     } catch (e) {
@@ -4837,6 +4837,7 @@ export default function App() {
                     updateTest={updateTest}
                     renameCategory={renameCategory}
                     deleteCategory={deleteCategory}
+                    addCategory={addCategory}
                     addNews={addNews}
                     deleteNews={deleteNews}
                     ensureCourseContent={ensureCourseContent}
