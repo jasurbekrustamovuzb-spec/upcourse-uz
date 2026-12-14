@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useRef, Suspense, lazy } from 'react';
+import { useState, useEffect, useContext, useRef, useMemo, memo, Suspense, lazy } from 'react';
 import { ArrowLeft, Award, Calculator, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Eye, FileCheck2, FileText, ListChecks, LogIn, LogOut, Moon, PanelTopClose, PanelTopOpen, Pause, Pencil, RotateCcw, Save, Settings, Share2, Sparkles, Sun, Trash2, Type, Users, X, Play } from 'lucide-react';
 import { signInWithGoogle, supabase } from './supabaseClient.js';
 import { AuthorLine, BrowseHeading, C, CategoryGrid, DEFAULT_TEST_PREFS, EmptyState, EntryNumber, GhostButton, ItemMenu, LiveQuizHub, MatchingTestQuestion, MiniLearningBadge, NavContext, ThemeContext, PinnedAddButton, SearchBox, SectionHeading, SectionLoading, SettingChip, SolidButton, TeamBattleHub, buildShareUrl, computeQuizQuestions, fontBody, fontDisplay, fontMono, formatDuration, getQuestionCount, getQuestionScore, isQuestionCorrect, shareItem, getBrowseCardStyle, writePosition } from './App.jsx';
@@ -11,6 +11,9 @@ const LuckyWheel = lazy(() => import('./LuckyWheel.jsx'));
 const ReelsStage = lazy(() => import('./ReelsStage.jsx'));
 const DEFAULT_REELS_PREFS = { bg: 'photo' };
 const QUIZ_LIST_BATCH_SIZE = 12;
+// Ro‘yxatdagi savol kartasi faqat o‘z ma’lumoti (deps) o‘zgarganda qayta chiziladi.
+// Boshqa savolga javob berilganda, o‘tish animatsiyasi vaqtida va hokazolarda butun ro‘yxat qayta chizilmaydi.
+const MemoBlock = memo(function MemoBlock({ render }) { return render(); }, (prev, next) => prev.deps.length === next.deps.length && prev.deps.every((value, i) => Object.is(value, next.deps[i])));
 const LIST_ANCHOR_RATIO = 0.27; // keyingi savol ekranning shu balandligida to‘xtaydi (bosh barmoq yetadigan joy)
 
 function countAnsweredUnits(questions, answers) {
@@ -109,11 +112,11 @@ function QuizClock({ secondsRef, listenersRef }) {
 export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTest, nextTest, onSavePrefs, onTestComplete, onBadgeClaim, badgeClaimBusy, badgeClaimError, session, initialProgress, onPauseAttempt, onClearPaused, onRequireAccount, onReconfigure }) {
   // Older saved tests may store a single answer string or omit choices.
   // Normalize once so scoring and the result view accept both old and new rows.
-  const questions = Array.isArray(config.questions) ? config.questions.filter(Boolean).map((question) => ({
+  const questions = useMemo(() => Array.isArray(config.questions) ? config.questions.filter(Boolean).map((question) => ({
     ...question,
     answers: Array.isArray(question.answers) ? question.answers : (question.answers == null || question.answers === '' ? [] : [String(question.answers)]),
     options: Array.isArray(question.options) ? question.options : [],
-  })) : [];
+  })) : [], [config.questions]);
   const matchingOnly = questions.length > 0 && questions.every((question) => question.type === 'matching');
   const [answers, setAnswers] = useState(() => initialProgress?.answers || {});
   const answersRef = useRef(initialProgress?.answers || {});
@@ -178,6 +181,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
   const reelsStageRef = useRef(null);
   const reelsQuestionBodyRef = useRef(null);
   const reelsAdvanceRef = useRef(null);
+  const actionsRef = useRef({});
   const [reelsPrefs, setReelsPrefs] = useState(() => { try { const saved = JSON.parse(localStorage.getItem('upcourse-reels-prefs-v2') || '{}'); return { bg: saved.bg === 'gradient' ? 'gradient' : 'photo' }; } catch { return { ...DEFAULT_REELS_PREFS }; } });
   const updateReelsPrefs = (patch) => setReelsPrefs((current) => { const next = { bg: patch.bg === 'gradient' ? 'gradient' : patch.bg === 'photo' ? 'photo' : current.bg }; try { localStorage.setItem('upcourse-reels-prefs-v2', JSON.stringify(next)); } catch {} return next; });
   const swipeStartRef = useRef(null);
@@ -613,6 +617,9 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     setAnswers(next);
   }
 
+  // Xotirada saqlangan (memo) kartalar ham doim eng yangi funksiyalarni chaqirishi uchun.
+  actionsRef.current = { select, selectMatching, setOpenAnswer };
+
   function finishTest(latestAnswers = answersRef.current) {
     if (finishedRef.current) return;
     finishedRef.current = true;
@@ -832,13 +839,13 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
         {question.pdfSourceImageOnly && <h2 id={`quiz-question-title-${index}`} className="sr-only">{question.text || `Savol ${index + 1}`}</h2>}
         {question.imageUrl && <Suspense fallback={<div className="mb-3 h-28 animate-pulse rounded-xl" style={{ background: C.rule }} />}><PdfQuestionImage src={question.imageUrl} alt={question.text || 'Savol rasmi'} /></Suspense>}
         {question.type === 'matching' ? (
-          <MatchingTestQuestion question={question} answer={answer} onChange={(pairId, optionIndex) => selectMatching(question.id, pairId, optionIndex)} disabled={finished} showResult={showResult} fontScale={fontScale} />
+          <MatchingTestQuestion question={question} answer={answer} onChange={(pairId, optionIndex) => actionsRef.current.selectMatching(question.id, pairId, optionIndex)} disabled={finished} showResult={showResult} fontScale={fontScale} />
         ) : question.type === 'open' ? (
           <div>
             {question.answerMode === 'math' ? (
-              <Suspense fallback={<div className="py-3 text-sm" style={{ ...fontBody, color: C.inkSoft }}>Javob maydoni…</div>}><MathInput value={answer || ''} onChange={(value) => setOpenAnswer(question.id, value)} disabled={finished} scale={fontScale} /></Suspense>
+              <Suspense fallback={<div className="py-3 text-sm" style={{ ...fontBody, color: C.inkSoft }}>Javob maydoni…</div>}><MathInput value={answer || ''} onChange={(value) => actionsRef.current.setOpenAnswer(question.id, value)} disabled={finished} scale={fontScale} /></Suspense>
             ) : (
-              <input type="text" value={answer || ''} onChange={(event) => setOpenAnswer(question.id, event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} disabled={finished} className="w-full min-h-12 rounded-xl px-4 py-2.5 outline-none" style={{ ...fontBody, color: C.ink, background: C.surface, border: `1px solid ${C.rule}`, fontSize: `${Math.round(17 * fontScale)}px` }} />
+              <input type="text" value={answer || ''} onChange={(event) => actionsRef.current.setOpenAnswer(question.id, event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} disabled={finished} className="w-full min-h-12 rounded-xl px-4 py-2.5 outline-none" style={{ ...fontBody, color: C.ink, background: C.surface, border: `1px solid ${C.rule}`, fontSize: `${Math.round(17 * fontScale)}px` }} />
             )}
             {showResult && <div className="mt-2 flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm" style={{ ...fontBody, color: isQuestionCorrect(question, answer) ? C.accent : C.red, background: isQuestionCorrect(question, answer) ? C.successTint : C.dangerTint }}>
               {isQuestionCorrect(question, answer) ? <Check size={17} className="mt-0.5 shrink-0" /> : <X size={17} className="mt-0.5 shrink-0" />}<span>To‘g‘ri javob: {(question.answers || []).join(' yoki ') || 'Javob kaliti kiritilmagan'}</span>
@@ -854,7 +861,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
               else if (selected) state = 'selected';
               const anim = state === 'correct' ? playerPrefs.correctAnimation : state === 'wrong' ? playerPrefs.wrongAnimation : 'none';
               return (
-                <QuizOption key={optionIndex} letter={String.fromCharCode(65 + optionIndex)} state={state} anim={anim} pal={quizPal} fontSize={Math.round(16 * fontScale)} disabled={showResult} onClick={(event) => select(question.id, optionIndex, event.currentTarget)}>
+                <QuizOption key={optionIndex} letter={String.fromCharCode(65 + optionIndex)} state={state} anim={anim} pal={quizPal} fontSize={Math.round(16 * fontScale)} disabled={showResult} onClick={(event) => actionsRef.current.select(question.id, optionIndex, event.currentTarget)}>
                   {question.pdfSourceImageOnly ? null : (question.optionsAreMath ? <Suspense fallback={<span>{option}</span>}><MathInput value={option} readOnly compact scale={fontScale} /></Suspense> : option)}
                 </QuizOption>
               );
@@ -936,7 +943,10 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
         </Suspense>
       ) : (
         <div ref={listContainerRef} onScroll={handleListScroll} onTouchStart={cancelListScroll} onWheel={cancelListScroll} onPointerDown={cancelListScroll} className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6" style={{ paddingTop: controlsVisible ? `calc(${headerH}px - env(safe-area-inset-top) + 10px)` : '58px', paddingBottom: controlsVisible ? 'calc(env(safe-area-inset-bottom) + 96px)' : 'calc(env(safe-area-inset-bottom) + 24px)', transition: 'padding-top .3s cubic-bezier(.2,.7,.2,1)' }} aria-label="Savollar ro‘yxati">
-          {questions.slice(0, visibleListCount).map((question, index) => renderQuestionCard(question, index))}
+          {questions.slice(0, visibleListCount).map((question, index) => {
+            const exitEffect = transitioningQuestion?.questionId === question.id ? transitioningQuestion.effect : null;
+            return <MemoBlock key={question.id} deps={[question, index, answers[question.id], !!revealed[question.id], exitEffect, settledIds.has(question.id), arriveId === question.id, fontScale, theme, finished, playerPrefs.immediate, playerPrefs.correctAnimation, playerPrefs.wrongAnimation]} render={() => renderQuestionCard(question, index)} />;
+          })}
           {visibleListCount < questions.length && <div className="py-4 text-center text-xs" style={{ ...fontBody, color: C.inkSoft }}>Pastga suring — keyingi savollar yuklanadi…</div>}
           {visibleListCount >= questions.length && <div className="mx-auto max-w-3xl px-2 pb-6 pt-8 text-center">
             <p className="mb-3 text-[13px]" style={{ ...fontBody, color: C.inkSoft }}>{answeredCount >= totalCount ? 'Barcha savollarga javob berdingiz.' : `${totalCount - answeredCount} ta savol javobsiz qoldi.`}</p>

@@ -118,7 +118,7 @@ export const FxCanvas = forwardRef(function FxCanvas({ level = 'full' }, ref) {
     const canvas = canvasRef.current;
     if (!canvas) return false;
     const state = sim.current;
-    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const dpr = Math.min(1.25, window.devicePixelRatio || 1);
     state.w = window.innerWidth; state.h = window.innerHeight; state.dpr = dpr;
     const width = Math.round(state.w * dpr);
     const height = Math.round(state.h * dpr);
@@ -135,9 +135,9 @@ export const FxCanvas = forwardRef(function FxCanvas({ level = 'full' }, ref) {
       const state = sim.current;
       const { w, h } = state;
       const kind = style === 'mixed' ? null : style;
-      const perSide = lv === 'soft' ? 14 : 36;
+      const perSide = lv === 'soft' ? 10 : 24;
       // Ketma-ket javoblarda zarralar to‘planib, telefonni sekinlashtirmasin.
-      if (state.list.length > 80) state.list.splice(0, state.list.length - 80);
+      if (state.list.length > 60) state.list.splice(0, state.list.length - 60);
       for (const side of [1, -1]) {
         for (let i = 0; i < perSide; i += 1) {
           const shapes = SHAPES[kind || pick(['confetti', 'stars', 'badges'])] || SHAPES.confetti;
@@ -307,13 +307,13 @@ export const QUIZ_FX_CSS = `
 .quiz-result-nudge{animation:quiz-sink .5s ease-out}
 .quiz-draw path{stroke-dasharray:1;stroke-dashoffset:1;animation:quiz-draw .38s .1s cubic-bezier(.3,.7,.2,1) forwards}
 .quiz-badge-pop{animation:quiz-badge-pop .45s cubic-bezier(.34,1.56,.64,1)}
-.quiz-card{transition:opacity .5s ease}
+.quiz-card{transition:opacity .35s ease}
 .quiz-card-settled{opacity:.56}
-.quiz-arrive>div{animation:quiz-arrive .7s .1s cubic-bezier(.16,1,.3,1) both}
-.quiz-out-shatter>div{animation:quiz-out-shatter .5s cubic-bezier(.4,0,.2,1)}
-.quiz-out-dissolve>div{animation:quiz-out-dissolve .5s ease-in-out}
-.quiz-out-fly>div{animation:quiz-out-fly .5s cubic-bezier(.3,.7,.3,1)}
-.quiz-out-slide>div{animation:quiz-out-slide .5s cubic-bezier(.3,.7,.3,1)}
+.quiz-arrive>div{animation:quiz-arrive .55s .05s cubic-bezier(.16,1,.3,1) both;will-change:transform,opacity}
+.quiz-out-shatter>div{animation:quiz-out-shatter .45s cubic-bezier(.4,0,.2,1);will-change:transform}
+.quiz-out-dissolve>div{animation:quiz-out-dissolve .45s ease-in-out;will-change:transform,opacity}
+.quiz-out-fly>div{animation:quiz-out-fly .45s cubic-bezier(.3,.7,.3,1);will-change:transform}
+.quiz-out-slide>div{animation:quiz-out-slide .45s cubic-bezier(.3,.7,.3,1);will-change:transform}
 .quiz-toast{transform:translateX(-50%);animation:quiz-toast 2.6s cubic-bezier(.2,.8,.2,1) both}
 .quiz-flame{animation:quiz-flame .9s ease-in-out infinite;transform-origin:50% 85%}
 .quiz-count-pop{animation:quiz-count-pop .4s cubic-bezier(.34,1.56,.64,1)}
