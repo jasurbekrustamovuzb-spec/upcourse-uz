@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useRef, useMemo, memo, Suspense, lazy } from 'react';
+import { useState, useEffect, useContext, useRef, useMemo, memo, Suspense, lazy, startTransition } from 'react';
 import { ArrowLeft, Award, Calculator, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Eye, FileCheck2, FileText, ListChecks, LogIn, LogOut, Moon, PanelTopClose, PanelTopOpen, Pause, Pencil, RotateCcw, Save, Settings, Share2, Sparkles, Sun, Trash2, Type, Users, X, Play } from 'lucide-react';
 import { signInWithGoogle, supabase } from './supabaseClient.js';
 import { AuthorLine, BrowseHeading, C, CategoryGrid, DEFAULT_TEST_PREFS, EmptyState, EntryNumber, GhostButton, ItemMenu, LiveQuizHub, MatchingTestQuestion, MiniLearningBadge, NavContext, ThemeContext, PinnedAddButton, SearchBox, SectionHeading, SectionLoading, SettingChip, SolidButton, TeamBattleHub, buildShareUrl, computeQuizQuestions, fontBody, fontDisplay, fontMono, formatDuration, getQuestionCount, getQuestionScore, isQuestionCorrect, shareItem, getBrowseCardStyle, writePosition } from './App.jsx';
@@ -14,6 +14,7 @@ const QUIZ_LIST_BATCH_SIZE = 12;
 // Ro‘yxatdagi savol kartasi faqat o‘z ma’lumoti (deps) o‘zgarganda qayta chiziladi.
 // Boshqa savolga javob berilganda, o‘tish animatsiyasi vaqtida va hokazolarda butun ro‘yxat qayta chizilmaydi.
 const MemoBlock = memo(function MemoBlock({ render }) { return render(); }, (prev, next) => prev.deps.length === next.deps.length && prev.deps.every((value, i) => Object.is(value, next.deps[i])));
+const LIST_LOOKAHEAD = 4; // joriy savoldan keyingi nechta savol oldindan chizib qo‘yiladi
 const LIST_ANCHOR_RATIO = 0.27; // keyingi savol ekranning shu balandligida to‘xtaydi (bosh barmoq yetadigan joy)
 
 function countAnsweredUnits(questions, answers) {
@@ -140,12 +141,16 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     try { return Math.max(0.7, Math.min(1.3, Number(localStorage.getItem('upcourse-quiz-font-scale')) || 0.85)); } catch { return 0.85; }
   });
   const [revealed, setRevealed] = useState({});
-  const [settledIds, setSettledIds] = useState(() => new Set());
-  const [arriveId, setArriveId] = useState(null);
+  // O‘tish effektlari React holati orqali emas, to‘g‘ridan-to‘g‘ri DOM atributlari orqali boshqariladi:
+  // har bir o‘tishda butun ro‘yxat qayta chizilmaydi — shu sabab qotish yo‘qoladi.
+  const settledIdsRef = useRef(new Set());
+  const exitNodeRef = useRef(null);
+  const hotNodeRef = useRef(null);
+  const hotTimerRef = useRef(0);
+  const arriveTimerRef = useRef(0);
   const [feedbackToast, setFeedbackToast] = useState(null);
   const [streak, setStreak] = useState(0);
   const [headerH, setHeaderH] = useState(104);
-  const [transitioningQuestion, setTransitioningQuestion] = useState(null);
   const [finished, setFinished] = useState(false);
   const finishedRef = useRef(false);
   const [showBadgeNotice, setShowBadgeNotice] = useState(false);
@@ -190,6 +195,53 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
   const { registerBackGuard } = useContext(NavContext);
   const { theme, toggleTheme } = useContext(ThemeContext);
   const unregisterBackGuardRef = useRef(null);
+
+  function questionNode(questionId) {
+    const index = questions.findIndex((item) => item.id === questionId);
+    return index >= 0 ? questionRefs.current[index] : null;
+  }
+
+  /** Chiqish effekti: { questionId, effect } yoki null. Faqat bitta atribut o‘zgaradi, React qayta chizmaydi. */
+  function setTransitioningQuestion(value) {
+    const previous = exitNodeRef.current;
+    if (previous) { delete previous.dataset.exit; exitNodeRef.current = null; }
+    if (!value || !value.effect || value.effect === 'none' || value.effect === 'fade') return;
+    const node = questionNode(value.questionId);
+    if (!node) return;
+    node.dataset.exit = value.effect;
+    exitNodeRef.current = node;
+  }
+
+  function markSettled(questionId) {
+    settledIdsRef.current.add(questionId);
+    const node = questionNode(questionId);
+    if (node) node.dataset.settled = '1';
+  }
+
+  /** Javob berilgan zahoti kartani oldindan alohida qatlamga ko‘taramiz — o‘tish boshlanganda raster qotishi bo‘lmaydi. */
+  function warmQuestion(questionId) {
+    if (motionLevel !== 'full') return;
+    const node = questionNode(questionId);
+    if (!node) return;
+    if (hotNodeRef.current && hotNodeRef.current !== node) delete hotNodeRef.current.dataset.hot;
+    node.dataset.hot = '1';
+    hotNodeRef.current = node;
+    clearTimeout(hotTimerRef.current);
+    hotTimerRef.current = setTimeout(() => { if (hotNodeRef.current) delete hotNodeRef.current.dataset.hot; hotNodeRef.current = null; }, 9000);
+  }
+
+  function coolQuestion() {
+    clearTimeout(hotTimerRef.current);
+    hotTimerRef.current = setTimeout(() => { if (hotNodeRef.current) delete hotNodeRef.current.dataset.hot; hotNodeRef.current = null; }, 700);
+  }
+
+  function markArriving(questionId) {
+    const node = questionNode(questionId);
+    if (!node || motionLevel !== 'full') return;
+    node.dataset.arrive = '1';
+    clearTimeout(arriveTimerRef.current);
+    arriveTimerRef.current = setTimeout(() => { delete node.dataset.arrive; }, 800);
+  }
 
   function requestLeave() {
     setLeaveError('');
@@ -247,6 +299,20 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     scrollListToQuestion(currentQuestionIndex, 'auto');
   }, [viewMode]);
 
+  // Keyingi savollar o‘tishdan OLDIN bo‘sh vaqtda chizib qo‘yiladi: o‘tish paytida og‘ir mount bo‘lmaydi.
+  useEffect(() => {
+    if (finished || viewMode !== 'list') return undefined;
+    const want = Math.min(questions.length, currentQuestionIndex + 1 + LIST_LOOKAHEAD);
+    if (want <= visibleListCount) return undefined;
+    const run = () => setVisibleListCount((count) => Math.max(count, want));
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(run, { timeout: 600 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const id = setTimeout(run, 120);
+    return () => clearTimeout(id);
+  }, [currentQuestionIndex, finished, viewMode, visibleListCount, questions.length]);
+
   useEffect(() => {
     if (autoAdvanceQuestionRef.current !== null && currentQuestionIndex !== autoAdvanceQuestionRef.current) {
       clearTimeout(autoScrollTimerRef.current);
@@ -265,7 +331,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     onExit();
   }
 
-  useEffect(() => () => { clearTimeout(autoScrollTimerRef.current); clearTimeout(autoExitTimerRef.current); clearTimeout(toastTimerRef.current); clearTimeout(fontSaveTimerRef.current); cancelAnimationFrame(scrollAnimRef.current); clearTimeout(autoFinishTimerRef.current); clearTimeout(noticeTimerRef.current); }, []);
+  useEffect(() => () => { clearTimeout(autoScrollTimerRef.current); clearTimeout(autoExitTimerRef.current); clearTimeout(toastTimerRef.current); clearTimeout(fontSaveTimerRef.current); cancelAnimationFrame(scrollAnimRef.current); clearTimeout(autoFinishTimerRef.current); clearTimeout(noticeTimerRef.current); clearTimeout(hotTimerRef.current); clearTimeout(arriveTimerRef.current); }, []);
 
   useEffect(() => {
     const node = controlsRef.current;
@@ -368,36 +434,41 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     listProgrammaticScrollUntilRef.current = 0;
   }
 
+  function runListScroll(index, behavior, onScrollEnd) {
+    const container = listContainerRef.current;
+    const target = questionRefs.current[index];
+    if (!container || !target) { onScrollEnd?.(); return; }
+    cancelAnimationFrame(scrollAnimRef.current);
+    const from = container.scrollTop;
+    const to = Math.max(0, from + target.getBoundingClientRect().top - container.getBoundingClientRect().top - listAnchorTop(container));
+    const distance = to - from;
+    const instant = behavior !== 'smooth' || motionLevel === 'off' || Math.abs(distance) < 2;
+    // Qisqaroq va boshidanoq harakatlanadigan egri chiziq: eski "sekin boshlanish" qotish bo‘lib sezilardi.
+    const duration = instant ? 0 : Math.max(380, Math.min(680, 320 + Math.abs(distance) * 0.22));
+    listProgrammaticScrollUntilRef.current = performance.now() + duration + 160;
+    if (!duration) { container.scrollTop = to; onScrollEnd?.(); return; }
+    let startedAt = 0;
+    const ease = (t) => 1 - (1 - t) ** 3;
+    const step = (now) => {
+      if (!startedAt) startedAt = now;
+      const t = Math.min(1, Math.max(0, (now - startedAt) / duration));
+      container.scrollTop = from + distance * ease(t);
+      if (t < 1) scrollAnimRef.current = requestAnimationFrame(step);
+      else onScrollEnd?.();
+    };
+    scrollAnimRef.current = requestAnimationFrame(step);
+  }
+
   function scrollListToQuestion(index, behavior = 'smooth', onScrollEnd) {
-    // Avtomatik o‘tish quiz konteyneri ichida qoladi (sahifaning o‘zi qimirlamaydi),
-    // harakat esa o‘z easing'imiz bilan — telefonlardagi "sakrash"larsiz.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const container = listContainerRef.current;
-      const target = questionRefs.current[index];
-      if (!container || !target) { onScrollEnd?.(); return; }
-      cancelAnimationFrame(scrollAnimRef.current);
-      const from = container.scrollTop;
-      const to = Math.max(0, from + target.getBoundingClientRect().top - container.getBoundingClientRect().top - listAnchorTop(container));
-      const distance = to - from;
-      const instant = behavior !== 'smooth' || motionLevel === 'off' || Math.abs(distance) < 2;
-      const duration = instant ? 0 : Math.max(520, Math.min(950, 400 + Math.abs(distance) * 0.35));
-      listProgrammaticScrollUntilRef.current = performance.now() + duration + 160;
-      if (!duration) { container.scrollTop = to; onScrollEnd?.(); return; }
-      const startedAt = performance.now();
-      const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
-      const step = (now) => {
-        const t = Math.min(1, (now - startedAt) / duration);
-        container.scrollTop = from + distance * ease(t);
-        if (t < 1) scrollAnimRef.current = requestAnimationFrame(step);
-        else onScrollEnd?.();
-      };
-      scrollAnimRef.current = requestAnimationFrame(step);
-    }));
+    // Avtomatik o‘tish quiz konteyneri ichida qoladi (sahifaning o‘zi qimirlamaydi).
+    // Kartalar yangi mount bo‘lishi mumkin bo‘lgani uchun layout tayyor bo‘lishini ikki kadr kutamiz.
+    requestAnimationFrame(() => requestAnimationFrame(() => runListScroll(index, behavior, onScrollEnd)));
   }
 
   function handleListScroll() {
     const container = listContainerRef.current;
     if (!container || visibleListCount >= questions.length) return;
+    if (performance.now() < listProgrammaticScrollUntilRef.current) return;
     if (container.scrollTop + container.clientHeight >= container.scrollHeight - 420) {
       setVisibleListCount((count) => Math.min(questions.length, count + QUIZ_LIST_BATCH_SIZE));
     }
@@ -488,20 +559,26 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
       if (viewMode === 'list') {
         // 1) javob berilgan savol tanlangan uslubda "o‘tib ketadi" va xiralashadi,
         // 2) ro‘yxat yumshoq easing bilan siljiydi, 3) keyingi savol joyiga "kelib" o‘rnashadi.
+        // Hammasi DOM atributlari bilan: bu vaqtda React umuman qayta chizmaydi.
         setAutoAdvanceNotice('');
         setTransitioningQuestion({ questionId: question.id, effect: exitEffect });
-        setSettledIds((current) => new Set(current).add(question.id));
-        setVisibleListCount((count) => Math.max(count, Math.min(questions.length, nextIndex + 1)));
-        autoExitTimerRef.current = setTimeout(() => {
+        markSettled(question.id);
+        const nextId = questions[nextIndex]?.id;
+        const fast = exitEffect === 'none' || motionLevel !== 'full';
+        const beginScroll = () => {
           if (autoAdvanceQuestionRef.current !== questionIndex) return;
-          setArriveId(questions[nextIndex]?.id ?? null);
-          scrollListToQuestion(nextIndex, 'smooth', () => {
+          if (nextId != null) markArriving(nextId);
+          const finish = () => {
             autoAdvanceQuestionRef.current = null;
             setTransitioningQuestion(null);
-            setCurrentQuestionIndex(nextIndex);
-            window.setTimeout(() => setArriveId(null), 1400);
-          });
-        }, exitEffect === 'none' || motionLevel !== 'full' ? 0 : 280);
+            coolQuestion();
+            startTransition(() => setCurrentQuestionIndex(nextIndex));
+          };
+          if (questionRefs.current[nextIndex]) runListScroll(nextIndex, 'smooth', finish);
+          else { setVisibleListCount((count) => Math.max(count, Math.min(questions.length, nextIndex + 1))); scrollListToQuestion(nextIndex, 'smooth', finish); }
+        };
+        if (fast) beginScroll();
+        else autoExitTimerRef.current = setTimeout(beginScroll, 240);
       } else {
         autoAdvanceQuestionRef.current = null;
         setAutoAdvanceNotice('');
@@ -581,6 +658,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     if (question) {
       const questionIndex = questions.findIndex((item) => item.id === qid);
       celebrate(question, idx);
+      warmQuestion(qid);
       scheduleAutoAdvance(question, questionIndex, idx);
     }
   }
@@ -601,6 +679,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     if (question && matchingComplete) {
       const questionIndex = questions.findIndex((item) => item.id === qid);
       celebrate(question, nextMatching);
+      warmQuestion(qid);
       scheduleAutoAdvance(question, questionIndex, nextMatching);
     }
     if (matchingOnly) {
@@ -794,20 +873,16 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
   const renderQuestionCard = (question, index, reel = false) => {
     const answer = answers[question.id];
     const showResult = playerPrefs.immediate && question.type !== 'open' && !!revealed[question.id];
-    const exitEffect = transitioningQuestion?.questionId === question.id ? transitioningQuestion.effect : null;
-    const settled = !reel && settledIds.has(question.id);
-    const arriving = !reel && arriveId === question.id;
-    const outClass = exitEffect && !['none', 'fade'].includes(exitEffect) ? `quiz-out-${exitEffect}` : '';
     const layoutClass = reel
       ? 'quiz-reel-enter flex h-full min-h-0 w-full flex-col'
       : `quiz-card ${question.type === 'matching' ? 'w-full border-b pb-2 pt-0.5 last:border-b-0' : 'w-full border-b py-5 last:border-b-0'}`;
     return (
       <article
         key={question.id}
-        ref={(node) => { if (node) questionRefs.current[index] = node; else delete questionRefs.current[index]; }}
+        ref={(node) => { if (node) { questionRefs.current[index] = node; if (!reel && settledIdsRef.current.has(question.id)) node.dataset.settled = '1'; } else delete questionRefs.current[index]; }}
         data-question-index={index}
         aria-labelledby={`quiz-question-title-${index}`}
-        className={`relative ${layoutClass} ${settled ? 'quiz-card-settled' : ''} ${arriving ? 'quiz-arrive' : ''} ${outClass}`}
+        className={`relative ${layoutClass}`}
         style={reel ? undefined : { borderColor: C.rule }}
       >
         {reel ? (
@@ -942,10 +1017,9 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
           </div>
         </Suspense>
       ) : (
-        <div ref={listContainerRef} onScroll={handleListScroll} onTouchStart={cancelListScroll} onWheel={cancelListScroll} onPointerDown={cancelListScroll} className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6" style={{ paddingTop: controlsVisible ? `calc(${headerH}px - env(safe-area-inset-top) + 10px)` : '58px', paddingBottom: controlsVisible ? 'calc(env(safe-area-inset-bottom) + 96px)' : 'calc(env(safe-area-inset-bottom) + 24px)', transition: 'padding-top .3s cubic-bezier(.2,.7,.2,1)' }} aria-label="Savollar ro‘yxati">
+        <div ref={listContainerRef} onScroll={handleListScroll} onTouchStart={cancelListScroll} onWheel={cancelListScroll} onPointerDown={cancelListScroll} className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6" style={{ overflowAnchor: 'none', paddingTop: controlsVisible ? `calc(${headerH}px - env(safe-area-inset-top) + 10px)` : '58px', paddingBottom: controlsVisible ? 'calc(env(safe-area-inset-bottom) + 96px)' : 'calc(env(safe-area-inset-bottom) + 24px)', transition: 'padding-top .3s cubic-bezier(.2,.7,.2,1)' }} aria-label="Savollar ro‘yxati">
           {questions.slice(0, visibleListCount).map((question, index) => {
-            const exitEffect = transitioningQuestion?.questionId === question.id ? transitioningQuestion.effect : null;
-            return <MemoBlock key={question.id} deps={[question, index, answers[question.id], !!revealed[question.id], exitEffect, settledIds.has(question.id), arriveId === question.id, fontScale, theme, finished, playerPrefs.immediate, playerPrefs.correctAnimation, playerPrefs.wrongAnimation]} render={() => renderQuestionCard(question, index)} />;
+            return <MemoBlock key={question.id} deps={[question, index, answers[question.id], !!revealed[question.id], fontScale, theme, finished, playerPrefs.immediate, playerPrefs.correctAnimation, playerPrefs.wrongAnimation]} render={() => renderQuestionCard(question, index)} />;
           })}
           {visibleListCount < questions.length && <div className="py-4 text-center text-xs" style={{ ...fontBody, color: C.inkSoft }}>Pastga suring — keyingi savollar yuklanadi…</div>}
           {visibleListCount >= questions.length && <div className="mx-auto max-w-3xl px-2 pb-6 pt-8 text-center">

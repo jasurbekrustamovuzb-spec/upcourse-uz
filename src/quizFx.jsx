@@ -47,31 +47,61 @@ function starPath(ctx, r, inner = 0.45, points = 5) {
   ctx.closePath();
 }
 
-function drawParticle(ctx, p) {
-  const s = p.size;
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(p.rot);
-  ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
-  ctx.fillStyle = p.color;
-  switch (p.shape) {
-    case 'strip': ctx.scale(1, Math.cos(p.flip)); ctx.fillRect(-s * 0.7, -s * 0.24, s * 1.4, s * 0.48); break;
+/* Har bir shakl+rang+o‘lcham bir marta kichik canvasga chiziladi, keyin faqat drawImage qilinadi.
+   Har kadrda murakkab path chizish o‘rniga tayyor rasm qo‘yiladi — telefonlarda ancha yengil. */
+const SPRITE_SCALE = 2;
+const spriteCache = new Map();
+
+function paintShape(ctx, shape, s, color) {
+  ctx.fillStyle = color;
+  switch (shape) {
+    case 'strip': ctx.fillRect(-s * 0.7, -s * 0.24, s * 1.4, s * 0.48); break;
     case 'dot': ctx.beginPath(); ctx.arc(0, 0, s * 0.36, 0, TAU); ctx.fill(); break;
-    case 'diamond': ctx.scale(Math.cos(p.flip) * 0.6 + 0.4, 1); ctx.beginPath(); ctx.moveTo(0, -s * 0.6); ctx.lineTo(s * 0.4, 0); ctx.lineTo(0, s * 0.6); ctx.lineTo(-s * 0.4, 0); ctx.closePath(); ctx.fill(); break;
+    case 'diamond': ctx.beginPath(); ctx.moveTo(0, -s * 0.6); ctx.lineTo(s * 0.4, 0); ctx.lineTo(0, s * 0.6); ctx.lineTo(-s * 0.4, 0); ctx.closePath(); ctx.fill(); break;
     case 'star': starPath(ctx, s * 0.62); ctx.fill(); break;
     case 'spark': starPath(ctx, s * 0.7, 0.22, 4); ctx.fill(); break;
-    case 'ring': ctx.beginPath(); ctx.arc(0, 0, s * 0.4, 0, TAU); ctx.lineWidth = s * 0.16; ctx.strokeStyle = p.color; ctx.stroke(); break;
+    case 'ring': ctx.beginPath(); ctx.arc(0, 0, s * 0.4, 0, TAU); ctx.lineWidth = s * 0.16; ctx.strokeStyle = color; ctx.stroke(); break;
     case 'shield':
       ctx.beginPath(); ctx.moveTo(0, -s * 0.6); ctx.lineTo(s * 0.46, -s * 0.38); ctx.lineTo(s * 0.4, s * 0.12); ctx.quadraticCurveTo(s * 0.3, s * 0.45, 0, s * 0.62); ctx.quadraticCurveTo(-s * 0.3, s * 0.45, -s * 0.4, s * 0.12); ctx.lineTo(-s * 0.46, -s * 0.38); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,.85)'; starPath(ctx, s * 0.22); ctx.fill(); break;
     case 'medal':
       ctx.beginPath(); ctx.moveTo(-s * 0.28, -s * 0.62); ctx.lineTo(0, -s * 0.12); ctx.lineTo(s * 0.28, -s * 0.62); ctx.closePath(); ctx.fillStyle = '#E5484D'; ctx.fill();
-      ctx.beginPath(); ctx.arc(0, s * 0.12, s * 0.38, 0, TAU); ctx.fillStyle = p.color; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, s * 0.12, s * 0.38, 0, TAU); ctx.fillStyle = color; ctx.fill();
       ctx.lineWidth = s * 0.07; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(0, s * 0.12, s * 0.27, 0, TAU); ctx.stroke();
       ctx.translate(0, s * 0.12); ctx.fillStyle = 'rgba(255,255,255,.95)'; starPath(ctx, s * 0.17); ctx.fill(); break;
     default: break;
   }
-  ctx.restore();
+}
+
+function spriteFor(shape, color, size) {
+  const q = size < 14 ? 12 : size < 18 ? 16 : 20;
+  const key = `${shape}|${color}|${q}`;
+  let sprite = spriteCache.get(key);
+  if (sprite) return sprite;
+  const half = q * 0.85;
+  const px = Math.ceil(half * 2 * SPRITE_SCALE);
+  const canvas = document.createElement('canvas');
+  canvas.width = px; canvas.height = px;
+  const c = canvas.getContext('2d');
+  c.setTransform(SPRITE_SCALE, 0, 0, SPRITE_SCALE, px / 2, px / 2);
+  paintShape(c, shape, q, color);
+  sprite = { canvas, half, scale: size / q };
+  spriteCache.set(key, sprite);
+  return sprite;
+}
+
+function drawParticle(ctx, p, dpr) {
+  const sprite = spriteFor(p.shape, p.color, p.size);
+  const cos = Math.cos(p.rot);
+  const sin = Math.sin(p.rot);
+  // 3D "aylanish" ta’siri: faqat shu shakllarda bir o‘q bo‘ylab siqiladi.
+  const flipCos = Math.cos(p.flip);
+  const sx = p.shape === 'diamond' ? flipCos * 0.6 + 0.4 : 1;
+  const sy = p.shape === 'strip' ? flipCos : 1;
+  const k = sprite.scale * dpr;
+  ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
+  ctx.setTransform(cos * sx * k, sin * sx * k, -sin * sy * k, cos * sy * k, p.x * dpr, p.y * dpr);
+  ctx.drawImage(sprite.canvas, -sprite.half, -sprite.half, sprite.half * 2, sprite.half * 2);
 }
 
 /**
@@ -90,9 +120,11 @@ export const FxCanvas = forwardRef(function FxCanvas({ level = 'full' }, ref) {
     if (!ctx) { state.raf = 0; return; }
     const dt = Math.min(0.034, Math.max(0, (now - state.last) / 1000));
     state.last = now;
-    const { w, h, dpr } = state;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    const { dpr } = state;
+    const canvas = ctx.canvas;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const h = state.h;
     const drag = 0.986 ** (dt * 60);
     let alive = 0;
     for (const p of state.list) {
@@ -104,13 +136,13 @@ export const FxCanvas = forwardRef(function FxCanvas({ level = 'full' }, ref) {
       const t = p.age / p.life;
       p.alpha = t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
       if (p.y > h + 60) continue;
-      drawParticle(ctx, p);
+      drawParticle(ctx, p, dpr);
       state.list[alive] = p;
       alive += 1;
     }
     state.list.length = alive; // har kadrda yangi massiv yaratilmaydi
     state.raf = alive ? requestAnimationFrame(frame) : 0;
-    if (!alive) ctx.clearRect(0, 0, w, h);
+    if (!alive) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, canvas.width, canvas.height); }
   }
 
   /** Canvas o‘lchami oldindan tayyorlanadi — birinchi javobda qotish bo‘lmaydi. */
@@ -164,7 +196,7 @@ export const FxCanvas = forwardRef(function FxCanvas({ level = 'full' }, ref) {
     window.addEventListener('resize', resize);
     return () => { window.removeEventListener('resize', resize); cancelAnimationFrame(sim.current.raf); sim.current.raf = 0; };
   }, []);
-  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[140] h-full w-full" />;
+  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[140] h-full w-full" style={{ contain: 'strict' }} />;
 });
 
 /* ------------------------------------------------------------------ */
@@ -287,7 +319,7 @@ export const QUIZ_FX_CSS = `
 @keyframes quiz-sink{0%{transform:translateY(0) scale(1)}35%{transform:translateY(7px) scale(.95)}70%{transform:translateY(-3px) scale(1.012)}100%{transform:translateY(0) scale(1)}}
 @keyframes quiz-draw{to{stroke-dashoffset:0}}
 @keyframes quiz-badge-pop{0%{transform:scale(.55) rotate(-24deg)}100%{transform:scale(1) rotate(0)}}
-@keyframes quiz-arrive{0%{transform:translate3d(0,56px,0) scale(.94);opacity:.15}60%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes quiz-arrive{0%{opacity:.35}100%{opacity:1}}
 @keyframes quiz-out-shatter{0%{transform:scale(1)}40%{transform:scale(.91)}100%{transform:scale(1)}}
 @keyframes quiz-out-dissolve{0%{opacity:1;transform:scale(1)}50%{opacity:.2;transform:scale(1.035)}100%{opacity:1;transform:scale(1)}}
 @keyframes quiz-out-fly{0%{transform:translate3d(0,0,0)}45%{transform:translate3d(0,-38px,0) rotate(-1.4deg)}100%{transform:translate3d(0,0,0)}}
@@ -307,13 +339,14 @@ export const QUIZ_FX_CSS = `
 .quiz-result-nudge{animation:quiz-sink .5s ease-out}
 .quiz-draw path{stroke-dasharray:1;stroke-dashoffset:1;animation:quiz-draw .38s .1s cubic-bezier(.3,.7,.2,1) forwards}
 .quiz-badge-pop{animation:quiz-badge-pop .45s cubic-bezier(.34,1.56,.64,1)}
-.quiz-card{transition:opacity .35s ease}
-.quiz-card-settled{opacity:.56}
-.quiz-arrive>div{animation:quiz-arrive .55s .05s cubic-bezier(.16,1,.3,1) both;will-change:transform,opacity}
-.quiz-out-shatter>div{animation:quiz-out-shatter .45s cubic-bezier(.4,0,.2,1);will-change:transform}
-.quiz-out-dissolve>div{animation:quiz-out-dissolve .45s ease-in-out;will-change:transform,opacity}
-.quiz-out-fly>div{animation:quiz-out-fly .45s cubic-bezier(.3,.7,.3,1);will-change:transform}
-.quiz-out-slide>div{animation:quiz-out-slide .45s cubic-bezier(.3,.7,.3,1);will-change:transform}
+.quiz-card{transition:opacity .3s ease}
+.quiz-card[data-settled]{opacity:.56}
+.quiz-card[data-arrive]{animation:quiz-arrive .42s ease-out both}
+.quiz-card[data-hot]>div{will-change:transform,opacity}
+.quiz-card[data-exit="shatter"]>div{animation:quiz-out-shatter .45s cubic-bezier(.4,0,.2,1)}
+.quiz-card[data-exit="dissolve"]>div{animation:quiz-out-dissolve .45s ease-in-out}
+.quiz-card[data-exit="fly"]>div{animation:quiz-out-fly .45s cubic-bezier(.3,.7,.3,1)}
+.quiz-card[data-exit="slide"]>div{animation:quiz-out-slide .45s cubic-bezier(.3,.7,.3,1)}
 .quiz-toast{transform:translateX(-50%);animation:quiz-toast 2.6s cubic-bezier(.2,.8,.2,1) both}
 .quiz-flame{animation:quiz-flame .9s ease-in-out infinite;transform-origin:50% 85%}
 .quiz-count-pop{animation:quiz-count-pop .4s cubic-bezier(.34,1.56,.64,1)}
@@ -325,7 +358,7 @@ export const QUIZ_FX_CSS = `
 .quiz-control-panel[data-hidden="true"]{transform:translateY(-110%);opacity:0;pointer-events:none}
 .quiz-dock{transition:transform .32s cubic-bezier(.2,.7,.2,1),opacity .22s ease}
 .quiz-dock[data-hidden="true"]{transform:translateY(130%);opacity:0;pointer-events:none}
-[data-motion="soft"] .quiz-result-pop,[data-motion="soft"] .quiz-result-slide::after,[data-motion="soft"] .quiz-result-shake,[data-motion="soft"] .quiz-result-flash,[data-motion="soft"] .quiz-result-nudge,[data-motion="soft"] .quiz-arrive>div,[data-motion="soft"] .quiz-out-shatter>div,[data-motion="soft"] .quiz-out-dissolve>div,[data-motion="soft"] .quiz-out-fly>div,[data-motion="soft"] .quiz-out-slide>div,[data-motion="soft"] .quiz-flame{animation:none}
+[data-motion="soft"] .quiz-result-pop,[data-motion="soft"] .quiz-result-slide::after,[data-motion="soft"] .quiz-result-shake,[data-motion="soft"] .quiz-result-flash,[data-motion="soft"] .quiz-result-nudge,[data-motion="soft"] .quiz-card[data-arrive],[data-motion="soft"] .quiz-card[data-exit]>div,[data-motion="soft"] .quiz-flame{animation:none}
 [data-motion="off"] *,[data-motion="off"] *::before,[data-motion="off"] *::after{animation:none!important;transition:none!important}
 [data-motion="off"] .quiz-draw path{stroke-dashoffset:0!important}
 `;
