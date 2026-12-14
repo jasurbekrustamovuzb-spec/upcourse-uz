@@ -120,29 +120,56 @@ function ChoiceGrid({ options, value, onChange, cols = 3, transition = false }) 
 /* ------------------------------------------------------------------ */
 function FxPreview({ values, fxRef, pal }) {
   const [demo, setDemo] = useState({ kind: 'ok', tick: 0 });
-  const badgeRef = useRef(null);
   function play(kind) {
     setDemo((current) => ({ kind, tick: current.tick + 1 }));
-    window.setTimeout(() => {
-      const node = badgeRef.current;
-      if (!node || !fxRef.current) return;
-      const rect = node.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
-      if (kind === 'ok') fxRef.current.burst({ x, y, style: values.celebrationStyle || 'mixed' });
-      else fxRef.current.ripple({ x, y, color: '#D9483B' });
-    }, 40);
+    if (kind === 'ok') fxRef.current?.cannon({ style: values.celebrationStyle || 'mixed' });
   }
   const state = demo.tick === 0 ? 'idle' : demo.kind === 'ok' ? 'correct' : 'wrong';
   return (
     <div className="rounded-2xl border p-3" style={{ background: C.paper, borderColor: C.rule }}>
       <div className="mb-2 text-[12px] font-semibold" style={{ ...fontBody, color: C.inkSoft }}>Sinab ko‘rish</div>
-      <QuizOption key={demo.tick} letter="B" state={state} anim={state === 'correct' ? values.correctAnimation : values.wrongAnimation} pal={pal} fontSize={15} badgeRef={badgeRef} disabled>Namuna javob varianti</QuizOption>
+      <QuizOption key={demo.tick} letter="B" state={state} anim={state === 'correct' ? values.correctAnimation : values.wrongAnimation} pal={pal} fontSize={15} disabled>Namuna javob varianti</QuizOption>
       <div className="mt-2.5 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => play('ok')} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold text-white active:scale-[.97]" style={{ background: 'var(--fx-ok)', transition: 'transform .1s' }}><Play size={15} fill="currentColor" />To‘g‘ri javob</button>
         <button type="button" onClick={() => play('bad')} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold text-white active:scale-[.97]" style={{ background: 'var(--fx-bad)', transition: 'transform .1s' }}><Play size={15} fill="currentColor" />Xato javob</button>
       </div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Matn kattaligi                                                     */
+/* ------------------------------------------------------------------ */
+/** Surish paytida faqat namuna o‘zgaradi; test qo‘yib yuborilganda bir marta yangilanadi. */
+function FontSizeControl({ value, onCommit }) {
+  const [draft, setDraft] = useState(() => Math.round(value * 100));
+  const pendingRef = useRef(null);
+  const timerRef = useRef(0);
+  const commitRef = useRef(onCommit);
+  commitRef.current = onCommit;
+
+  function flush() {
+    clearTimeout(timerRef.current);
+    if (pendingRef.current === null) return;
+    const next = pendingRef.current;
+    pendingRef.current = null;
+    commitRef.current?.(next / 100);
+  }
+  function change(next) {
+    setDraft(next);
+    pendingRef.current = next;
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(flush, 400);
+  }
+  useEffect(() => flush, []);
+
+  return (
+    <Group title="Matn kattaligi" hint={`${draft}%`}>
+      <div className="rounded-2xl border p-3" style={{ background: C.surface, borderColor: C.rule }}>
+        <div className="mb-2 flex h-[52px] items-center overflow-hidden leading-snug" style={{ ...fontBody, color: C.ink, fontWeight: 500, fontSize: `${Math.round(18 * draft / 100)}px` }}>Namuna savol matni shunday ko‘rinadi</div>
+        <input type="range" min={70} max={130} step={5} value={draft} onChange={(event) => change(Number(event.target.value))} onPointerUp={flush} onKeyUp={flush} onBlur={flush} aria-label="Matn kattaligi" className="h-8 w-full" style={{ accentColor: C.cover, touchAction: 'none' }} />
+      </div>
+    </Group>
   );
 }
 
@@ -223,12 +250,7 @@ export default function QuizSettingsPanel({ values, onChange, questions, theme, 
           <Group title="Rang rejimi">
             <ChoiceGrid cols={2} value={theme === 'dark' ? 'dark' : 'light'} onChange={(id) => { if ((id === 'dark') !== (theme === 'dark')) onToggleTheme?.(); }} options={[{ id: 'light', title: 'Kunduzgi', icon: Sun }, { id: 'dark', title: 'Tungi', icon: Moon }]} />
           </Group>
-          <Group title="Matn kattaligi" hint={`${Math.round(fontScale * 100)}%`}>
-            <div className="rounded-2xl border p-3" style={{ background: C.surface, borderColor: C.rule }}>
-              <div className="mb-2 leading-snug" style={{ ...fontBody, color: C.ink, fontWeight: 500, fontSize: `${Math.round(18 * fontScale)}px`, transition: 'font-size .15s' }}>Namuna savol matni shunday ko‘rinadi</div>
-              <input type="range" min={70} max={130} step={5} value={Math.round(fontScale * 100)} onChange={(event) => onFontScale?.(Number(event.target.value) / 100)} aria-label="Matn kattaligi" className="h-8 w-full" style={{ accentColor: C.cover }} />
-            </div>
-          </Group>
+          <FontSizeControl value={fontScale} onCommit={onFontScale} />
           {values.viewMode === 'reels' && onReelsBg && <Group title="Reels foni">
             <ChoiceGrid cols={2} value={reelsBg} onChange={onReelsBg} options={[{ id: 'photo', title: 'Rasmli', icon: Sparkles }, { id: 'gradient', title: 'Rangli', icon: Droplet }]} />
           </Group>}
@@ -254,7 +276,7 @@ export default function QuizSettingsPanel({ values, onChange, questions, theme, 
           <FxPreview values={values} fxRef={fxRef} pal={pal} />
           <Group title="To‘g‘ri javob effekti"><ChoiceGrid cols={4} value={values.correctAnimation || 'pop'} onChange={(correctAnimation) => onChange({ correctAnimation })} options={CORRECT_ANIMATION_OPTIONS} /></Group>
           <Group title="Xato javob effekti"><ChoiceGrid cols={4} value={values.wrongAnimation || 'shake'} onChange={(wrongAnimation) => onChange({ wrongAnimation })} options={WRONG_ANIMATION_OPTIONS} /></Group>
-          <Group title="Tabrik zarralari" hint="To‘g‘ri javobda tanlangan variantdan sochiladi."><ChoiceGrid cols={5} value={values.celebrationStyle || 'mixed'} onChange={(celebrationStyle) => onChange({ celebrationStyle })} options={CELEBRATION_STYLE_OPTIONS} /></Group>
+          <Group title="Tabrik zarralari" hint="To‘g‘ri javobda ekranning ikki chetidan otiladi."><ChoiceGrid cols={5} value={values.celebrationStyle || 'mixed'} onChange={(celebrationStyle) => onChange({ celebrationStyle })} options={CELEBRATION_STYLE_OPTIONS} /></Group>
           <Group title="To‘g‘ri javobdan keyingi o‘tish" hint="Javob berilgan savol shu uslubda o‘tib ketadi."><ChoiceGrid cols={5} transition value={values.correctTransition || 'shatter'} onChange={(correctTransition) => onChange({ correctTransition })} options={CORRECT_TRANSITION_OPTIONS} /></Group>
           <Group title="Xato javobdan keyingi o‘tish"><ChoiceGrid cols={4} transition value={values.wrongTransition || 'fade'} onChange={(wrongTransition) => onChange({ wrongTransition })} options={WRONG_TRANSITION_OPTIONS} /></Group>
           <Group title="Harakat darajasi" hint="“Tizim” — telefon sozlamasiga qaraydi. Telefonda animatsiya o‘chirilgan bo‘lsa, “To‘liq”ni tanlang."><ChoiceGrid cols={4} value={values.motion || 'full'} onChange={(next) => onChange({ motion: next })} options={MOTION_OPTIONS} /></Group>

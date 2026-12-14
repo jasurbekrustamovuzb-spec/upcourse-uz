@@ -95,6 +95,17 @@ export function QuizSetupPanel({ test, onExit, onStart, initialConfig, onSavePre
   );
 }
 
+function QuizClock({ secondsRef, listenersRef }) {
+  const [value, setValue] = useState(secondsRef.current);
+  useEffect(() => {
+    const listeners = listenersRef.current;
+    setValue(secondsRef.current);
+    listeners.add(setValue);
+    return () => { listeners.delete(setValue); };
+  }, [secondsRef, listenersRef]);
+  return formatDuration(value);
+}
+
 export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTest, nextTest, onSavePrefs, onTestComplete, onBadgeClaim, badgeClaimBusy, badgeClaimError, session, initialProgress, onPauseAttempt, onClearPaused, onRequireAccount, onReconfigure }) {
   // Older saved tests may store a single answer string or omit choices.
   // Normalize once so scoring and the result view accept both old and new rows.
@@ -135,7 +146,9 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
   const [finished, setFinished] = useState(false);
   const finishedRef = useRef(false);
   const [showBadgeNotice, setShowBadgeNotice] = useState(false);
-  const [seconds, setSeconds] = useState(() => Math.max(0, Number(initialProgress?.seconds) || 0));
+  // Vaqt ref’da saqlanadi: har soniyada butun test qayta chizilmaydi, faqat soat yangilanadi.
+  const secondsRef = useRef(Math.max(0, Number(initialProgress?.seconds) || 0));
+  const clockListenersRef = useRef(new Set());
   const [leaveDialog, setLeaveDialog] = useState(false);
   const [finishDialog, setFinishDialog] = useState(!!initialProgress?.finishOnResume);
   const [questionInfoOpen, setQuestionInfoOpen] = useState(false);
@@ -260,7 +273,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
 
   useEffect(() => {
     if (finished) return;
-    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
+    const t = setInterval(() => { secondsRef.current += 1; clockListenersRef.current.forEach((notify) => notify(secondsRef.current)); }, 1000);
     return () => clearInterval(t);
   }, [finished]);
 
@@ -294,17 +307,9 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     onSavePrefs?.(savedPrefs);
   }
 
-  function celebrate(question, answer, anchorEl, questionIndex) {
-    const fx = fxRef.current;
-    if (!fx || !playerPrefs.immediate || question?.type === 'open') return;
-    const correct = isQuestionCorrect(question, answer);
-    if (!correct && !anchorEl) return;
-    const badge = anchorEl?.firstElementChild || anchorEl;
-    const rect = (badge || questionRefs.current[questionIndex])?.getBoundingClientRect?.();
-    if (!rect) return;
-    const x = badge ? rect.left + rect.width / 2 : rect.left + rect.width / 2;
-    const y = badge ? rect.top + rect.height / 2 : rect.top + Math.min(rect.height / 2, 170);
-    if (correct) { if (playerPrefs.celebrationStyle !== 'none') fx.burst({ x, y, style: playerPrefs.celebrationStyle || 'mixed' }); } else fx.ripple({ x, y, color: '#D9483B' });
+  function celebrate(question, answer) {
+    if (!playerPrefs.immediate || question?.type === 'open' || !isQuestionCorrect(question, answer)) return;
+    fxRef.current?.cannon({ style: playerPrefs.celebrationStyle || 'mixed' });
   }
 
   function setQuizFontScale(value) {
@@ -462,7 +467,6 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
       clearTimeout(toastTimerRef.current);
       setFeedbackToast({ ...feedback, key: Date.now() });
       toastTimerRef.current = setTimeout(() => setFeedbackToast(null), 2700);
-      if (feedback.milestone) window.setTimeout(() => fxRef.current?.cannon({ style: playerPrefs.celebrationStyle || 'mixed' }), 280);
       if (!playerPrefs.autoScroll) noticeTimerRef.current = setTimeout(() => setAutoAdvanceNotice(''), 2400);
     }
     if (!playerPrefs.autoScroll) return;
@@ -484,11 +488,6 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
         setTransitioningQuestion({ questionId: question.id, effect: exitEffect });
         setSettledIds((current) => new Set(current).add(question.id));
         setVisibleListCount((count) => Math.max(count, Math.min(questions.length, nextIndex + 1)));
-        const node = questionRefs.current[questionIndex];
-        if (exitEffect === 'shatter' && node) {
-          const rect = node.getBoundingClientRect();
-          fxRef.current?.shards({ x: rect.left + rect.width / 2, y: rect.top + Math.min(rect.height / 2, 150) });
-        }
         autoExitTimerRef.current = setTimeout(() => {
           if (autoAdvanceQuestionRef.current !== questionIndex) return;
           setArriveId(questions[nextIndex]?.id ?? null);
@@ -498,7 +497,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
             setCurrentQuestionIndex(nextIndex);
             window.setTimeout(() => setArriveId(null), 1400);
           });
-        }, exitEffect === 'none' || motionLevel !== 'full' ? 0 : 170);
+        }, exitEffect === 'none' || motionLevel !== 'full' ? 0 : 280);
       } else {
         autoAdvanceQuestionRef.current = null;
         setAutoAdvanceNotice('');
@@ -511,7 +510,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
   function createPauseSnapshot() {
     const { questions: _selectedQuestions, ...prefs } = config;
     const currentAnswers = answersRef.current;
-    return { testId: test.id, testTitle: test.title, questionIds: questions.map((question) => question.id), optionOrders: questions.flatMap((question) => Array.isArray(question.optionOrder) ? [{ id: question.id, order: question.optionOrder }] : []), questionIndex: currentQuestionIndex, prefs: { ...prefs, immediate: playerPrefs.immediate, autoScroll: playerPrefs.autoScroll, autoAdvanceCorrectSeconds: playerPrefs.autoAdvanceCorrectSeconds, autoAdvanceWrongSeconds: playerPrefs.autoAdvanceWrongSeconds, correctAnimation: playerPrefs.correctAnimation, wrongAnimation: playerPrefs.wrongAnimation, celebrationStyle: playerPrefs.celebrationStyle, correctTransition: playerPrefs.correctTransition, wrongTransition: playerPrefs.wrongTransition, adaptiveFeedback: playerPrefs.adaptiveFeedback, motion: playerPrefs.motion, viewMode: playerPrefs.viewMode, fontScale, shuffle: playerPrefs.shuffle }, answers: currentAnswers, seconds, answeredCount: countAnsweredUnits(questions, currentAnswers), totalCount, savedAt: new Date().toISOString(), hiddenOnHome: false };
+    return { testId: test.id, testTitle: test.title, questionIds: questions.map((question) => question.id), optionOrders: questions.flatMap((question) => Array.isArray(question.optionOrder) ? [{ id: question.id, order: question.optionOrder }] : []), questionIndex: currentQuestionIndex, prefs: { ...prefs, immediate: playerPrefs.immediate, autoScroll: playerPrefs.autoScroll, autoAdvanceCorrectSeconds: playerPrefs.autoAdvanceCorrectSeconds, autoAdvanceWrongSeconds: playerPrefs.autoAdvanceWrongSeconds, correctAnimation: playerPrefs.correctAnimation, wrongAnimation: playerPrefs.wrongAnimation, celebrationStyle: playerPrefs.celebrationStyle, correctTransition: playerPrefs.correctTransition, wrongTransition: playerPrefs.wrongTransition, adaptiveFeedback: playerPrefs.adaptiveFeedback, motion: playerPrefs.motion, viewMode: playerPrefs.viewMode, fontScale, shuffle: playerPrefs.shuffle }, answers: currentAnswers, seconds: secondsRef.current, answeredCount: countAnsweredUnits(questions, currentAnswers), totalCount, savedAt: new Date().toISOString(), hiddenOnHome: false };
   }
 
   async function pauseAndExit() {
@@ -577,7 +576,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     const question = questions.find((item) => item.id === qid);
     if (question) {
       const questionIndex = questions.findIndex((item) => item.id === qid);
-      celebrate(question, idx, anchorEl, questionIndex);
+      celebrate(question, idx);
       scheduleAutoAdvance(question, questionIndex, idx);
     }
   }
@@ -597,7 +596,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     }
     if (question && matchingComplete) {
       const questionIndex = questions.findIndex((item) => item.id === qid);
-      celebrate(question, nextMatching, null, questionIndex);
+      celebrate(question, nextMatching);
       scheduleAutoAdvance(question, questionIndex, nextMatching);
     }
     if (matchingOnly) {
@@ -676,7 +675,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
               <h3 id="quiz-result-title" className="mt-1 text-xl sm:text-2xl" style={{ ...fontDisplay, color: C.ink, fontWeight: 600 }}>{test.title}</h3>
             </div>
             <button type="button" aria-label="Natijani ulashish" title="Natijani ulashish" onClick={() => {
-              const message = `🏆 Men «${test.title}» testidan ${percent}% oldim — ${correctCount}/${totalCount}! ⏱️ ${formatDuration(seconds)}\nBu mavzuni siz qanchalik yaxshi bilasiz? Bilimingizni sinab ko‘ring 👇`;
+              const message = `🏆 Men «${test.title}» testidan ${percent}% oldim — ${correctCount}/${totalCount}! ⏱️ ${formatDuration(secondsRef.current)}\nBu mavzuni siz qanchalik yaxshi bilasiz? Bilimingizni sinab ko‘ring 👇`;
               shareItem(buildShareUrl({ test: test.id }), `${test.title} · UpCourse Uz`, message);
             }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition hover:scale-105 focus-visible:outline focus-visible:outline-2" style={{ color: C.cover, borderColor: C.rule, background: C.successTint, outlineColor: C.gold }}>
               <Share2 size={17} />
@@ -696,7 +695,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
               <div className="mt-1 text-[11px]" style={{ ...fontBody, color: C.inkSoft }}>Xato</div>
             </div>
             <div className="rounded-lg px-3 py-2" style={{ background: 'rgba(184, 137, 57, .11)' }}>
-              <div className="inline-flex items-center gap-1.5 text-lg leading-none" style={{ ...fontMono, color: C.gold, fontWeight: 700 }}><Clock3 size={15} /> {formatDuration(seconds)}</div>
+              <div className="inline-flex items-center gap-1.5 text-lg leading-none" style={{ ...fontMono, color: C.gold, fontWeight: 700 }}><Clock3 size={15} /> {formatDuration(secondsRef.current)}</div>
               <div className="mt-1 text-[11px]" style={{ ...fontBody, color: C.inkSoft }}>Vaqt</div>
             </div>
           </div>
@@ -887,7 +886,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
           <button type="button" onClick={requestLeave} aria-label="Testdan chiqish amallari" title="Ortga" className={iconButtonClass} style={iconButtonStyle}><ArrowLeft size={20} /></button>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[14.5px] font-bold leading-tight" style={{ ...fontBody, color: C.ink }}>{test.title}</div>
-            <div className="mt-0.5 flex items-center gap-2 text-[12px]" style={{ ...fontMono, color: C.inkSoft }}><span className="inline-flex items-center gap-1"><Clock3 size={12} />{formatDuration(seconds)}</span>{playerPrefs.adaptiveFeedback && playerPrefs.immediate && <StreakChip streak={streak} />}</div>
+            <div className="mt-0.5 flex items-center gap-2 text-[12px]" style={{ ...fontMono, color: C.inkSoft }}><span className="inline-flex items-center gap-1"><Clock3 size={12} /><QuizClock secondsRef={secondsRef} listenersRef={clockListenersRef} /></span>{playerPrefs.adaptiveFeedback && playerPrefs.immediate && <StreakChip streak={streak} />}</div>
           </div>
           <button type="button" onClick={() => { cancelPendingAdvance(); setPlayerSettingsOpen(true); }} aria-label="Test sozlamalari" title="Sozlamalar" className={iconButtonClass} style={iconButtonStyle}><Settings size={20} /></button>
           <button type="button" onClick={() => setControlsVisible(false)} aria-label="Yuqori boshqaruvni yashirish" title="Boshqaruvni yig‘ish" className={iconButtonClass} style={iconButtonStyle}><PanelTopClose size={20} /></button>
@@ -897,7 +896,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
       </div>
 
       {viewMode !== 'reels' && <div className="quiz-dock pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 sm:px-5" data-hidden={!controlsVisible} aria-hidden={!controlsVisible} style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}>
-        <div className="pointer-events-auto mx-auto flex max-w-xl items-center gap-2 rounded-[24px] border p-2" style={{ background: dockBackground, borderColor: C.rule, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', boxShadow: '0 14px 34px -12px rgba(15,20,36,.38)' }}>
+        <div className="pointer-events-auto mx-auto flex max-w-xl items-center gap-2 rounded-[24px] border p-2" style={{ background: dockBackground, borderColor: C.rule, boxShadow: '0 14px 34px -12px rgba(15,20,36,.38)' }}>
           {test.description && <button type="button" onClick={() => setQuestionInfoOpen(true)} aria-label="Test ma’lumotini ko‘rish" title="Test haqida" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl active:scale-95" style={{ color: C.cover, background: C.paper, transition: 'transform .1s' }}><Eye size={20} /></button>}
           <button type="button" onClick={() => { cancelPendingAdvance(); setQuestionMapOpen(true); }} aria-label="Savollar ro‘yxati" title="Savollar" className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-3 text-left active:scale-[.98]" style={{ color: C.ink, background: C.paper, transition: 'transform .1s' }}>
             <ListChecks size={20} style={{ color: C.cover }} />
@@ -913,7 +912,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
             <ReelsStage
               questions={questions} index={currentQuestionIndex} answers={answers} revealed={revealed} immediate={!!playerPrefs.immediate}
               playerPrefs={playerPrefs} fontScale={fontScale} reelsPrefs={reelsPrefs} testId={test.id} title={test.title}
-              cardBg={C.paper} cardInk={C.ink} timeText={formatDuration(seconds)} answeredCount={answeredCount} totalCount={totalCount}
+              cardBg={C.paper} cardInk={C.ink} timeText={<QuizClock secondsRef={secondsRef} listenersRef={clockListenersRef} />} answeredCount={answeredCount} totalCount={totalCount}
               hasDescription={!!test.description} finished={finished}
               paused={questionMapOpen || playerSettingsOpen || leaveDialog || finishDialog || reconfigureDialog || questionInfoOpen}
               notice={showAdaptiveFeedback ? autoAdvanceNotice : ''} noticeTone={answerNoticeTone} autoScroll={!!playerPrefs.autoScroll}
@@ -948,7 +947,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
       ) : <div className="my-8 rounded-2xl border p-5 text-center" style={{ ...fontBody, color: C.inkSoft, background: C.surface, borderColor: C.rule }}>Bu testda ishlash uchun savollar topilmadi.</div>}
 
       {!controlsVisible && viewMode !== 'reels' && <div className="absolute inset-x-0 top-0 z-20 flex items-center gap-2 px-4 pb-2 pt-2" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 7px)', background: `linear-gradient(180deg, ${C.paper} 72%, transparent)` }}>
-        <div className="min-w-0 flex-1 text-xs" style={{ ...fontBody, color: C.ink }}><span className="font-semibold">{Math.min(currentQuestionIndex + 1, Math.max(questions.length, 1))}/{questions.length}</span><span className="mx-2" style={{ color: C.inkSoft }}>·</span><span style={{ color: C.inkSoft }}>{answeredCount}/{totalCount} javob</span><span className="mx-2" style={{ color: C.inkSoft }}>·</span><span className="inline-flex items-center gap-1" style={{ ...fontMono, color: C.inkSoft }}><Clock3 size={12} />{formatDuration(seconds)}</span></div>
+        <div className="min-w-0 flex-1 text-xs" style={{ ...fontBody, color: C.ink }}><span className="font-semibold">{Math.min(currentQuestionIndex + 1, Math.max(questions.length, 1))}/{questions.length}</span><span className="mx-2" style={{ color: C.inkSoft }}>·</span><span style={{ color: C.inkSoft }}>{answeredCount}/{totalCount} javob</span><span className="mx-2" style={{ color: C.inkSoft }}>·</span><span className="inline-flex items-center gap-1" style={{ ...fontMono, color: C.inkSoft }}><Clock3 size={12} /><QuizClock secondsRef={secondsRef} listenersRef={clockListenersRef} /></span></div>
         <button type="button" onClick={() => setControlsVisible(true)} aria-label="Yuqori boshqaruvni ko‘rsatish" title="Boshqaruvni ko‘rsatish" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border shadow-md backdrop-blur" style={{ color: C.ink, background: C.surface, borderColor: C.rule }}><PanelTopOpen size={18} /></button>
       </div>}
 
