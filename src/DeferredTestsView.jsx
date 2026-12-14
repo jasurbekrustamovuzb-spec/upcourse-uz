@@ -1,106 +1,17 @@
 import { useState, useEffect, useContext, useRef, Suspense, lazy } from 'react';
-import { ArrowLeft, Award, Calculator, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Eye, FileCheck2, FileText, ListChecks, LogIn, LogOut, Moon, PanelTopClose, PanelTopOpen, Pause, Pencil, RotateCcw, Save, Settings, Share2, Sparkles, Sun, Trash2, Type, Users, X } from 'lucide-react';
+import { ArrowLeft, Award, Calculator, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Eye, FileCheck2, FileText, ListChecks, LogIn, LogOut, Moon, PanelTopClose, PanelTopOpen, Pause, Pencil, RotateCcw, Save, Settings, Share2, Sparkles, Sun, Trash2, Type, Users, X, Play } from 'lucide-react';
 import { signInWithGoogle, supabase } from './supabaseClient.js';
 import { AuthorLine, BrowseHeading, C, CategoryGrid, DEFAULT_TEST_PREFS, EmptyState, EntryNumber, GhostButton, ItemMenu, LiveQuizHub, MatchingTestQuestion, MiniLearningBadge, NavContext, ThemeContext, PinnedAddButton, SearchBox, SectionHeading, SectionLoading, SettingChip, SolidButton, TeamBattleHub, buildShareUrl, computeQuizQuestions, fontBody, fontDisplay, fontMono, formatDuration, getQuestionCount, getQuestionScore, isQuestionCorrect, shareItem, getBrowseCardStyle, writePosition } from './App.jsx';
+import QuizSettingsPanel from './QuizSettingsPanel.jsx';
+import { CELEBRATION_STYLE_OPTIONS, CORRECT_ANIMATION_OPTIONS, CORRECT_TRANSITION_OPTIONS, FxCanvas, MOTION_OPTIONS, QUIZ_FX_CSS, QuizOption, StreakChip, StreakToast, WRONG_ANIMATION_OPTIONS, WRONG_TRANSITION_OPTIONS, normalizedDelay, pickFeedback, resolveMotion } from './quizFx.jsx';
 const MathInput = lazy(() => import('./MathInput.jsx'));
 const PdfQuestionImage = lazy(() => import('./PdfQuestionImage.jsx'));
 const NationalCertificate = lazy(() => import('./NationalCertificate.jsx'));
 const LuckyWheel = lazy(() => import('./LuckyWheel.jsx'));
 const ReelsStage = lazy(() => import('./ReelsStage.jsx'));
 const DEFAULT_REELS_PREFS = { bg: 'photo' };
-const AUTO_ADVANCE_DELAYS = [1, 1.5, 2, 3, 4, 5, 6, 8, 10];
 const QUIZ_LIST_BATCH_SIZE = 12;
-const CORRECT_ANIMATION_OPTIONS = [{ id: 'pop', title: 'Yengil sakrash' }, { id: 'glow', title: 'Yorqin belgi' }, { id: 'slide', title: 'Silliq siljish' }, { id: 'none', title: 'Animatsiyasiz' }];
-const WRONG_ANIMATION_OPTIONS = [{ id: 'shake', title: 'Yengil tebranish' }, { id: 'nudge', title: 'Qisqa siljish' }, { id: 'flash', title: 'Yumshoq chaqnash' }, { id: 'none', title: 'Animatsiyasiz' }];
-const CELEBRATION_STYLE_OPTIONS = [{ id: 'mixed', title: 'Aralash bayram', symbol: '🎉' }, { id: 'confetti', title: 'Konfetti', symbol: '🎊' }, { id: 'stars', title: 'Yulduzlar', symbol: '✨' }, { id: 'badges', title: 'Nishonlar', symbol: '🏅' }, { id: 'none', title: 'O‘chiq', symbol: '○' }];
-const CORRECT_TRANSITION_OPTIONS = [{ id: 'shatter', title: 'Parchalanib uchish', symbol: '✦' }, { id: 'dissolve', title: 'Maydalanib erish', symbol: '✧' }, { id: 'fly', title: 'Yuqoriga uchish', symbol: '↗' }, { id: 'fade', title: 'Sekin so‘nish', symbol: '◌' }, { id: 'none', title: 'Oddiy o‘tish', symbol: '→' }];
-const WRONG_TRANSITION_OPTIONS = [{ id: 'fade', title: 'Sekin so‘nish', symbol: '◌' }, { id: 'slide', title: 'Yon tomonga', symbol: '↗' }, { id: 'shatter', title: 'Mayda bo‘laklar', symbol: '✧' }, { id: 'none', title: 'Oddiy o‘tish', symbol: '→' }];
-const CELEBRATION_SYMBOLS = {
-  confetti: ['🎉', '🎊', '✨', '✦', '🟡', '🟢', '🔷', '🎈'],
-  stars: ['✨', '⭐', '🌟', '✦', '💫', '✧'],
-  badges: ['🏅', '🏆', '🎖️', '⭐', '✨', '🥇'],
-};
-const normalizedDelay = (value, fallback) => AUTO_ADVANCE_DELAYS.includes(Number(value)) ? Number(value) : fallback;
-
-function makeCelebrationParticles(style) {
-  const variants = style === 'mixed' ? ['confetti', 'stars', 'badges'] : [style];
-  const selected = variants[Math.floor(Math.random() * variants.length)] || 'confetti';
-  const symbols = CELEBRATION_SYMBOLS[selected] || CELEBRATION_SYMBOLS.confetti;
-  return Array.from({ length: 8 }, (_, index) => {
-    const angle = (Math.PI * 2 * index) / 8 + (Math.random() - 0.5) * 0.28;
-    const distance = 75 + Math.random() * 105;
-    return {
-      id: `${Date.now()}-${Math.random()}-${index}`,
-      symbol: symbols[Math.floor(Math.random() * symbols.length)],
-      x: `${Math.round(Math.cos(angle) * distance)}px`,
-      y: `${Math.round(Math.sin(angle) * distance - 24)}px`,
-      rotate: `${Math.round((Math.random() - 0.5) * 260)}deg`,
-      delay: `${Math.round(Math.random() * 70)}ms`,
-      duration: `${Math.round(520 + Math.random() * 180)}ms`,
-      size: `${16 + Math.round(Math.random() * 5)}px`,
-    };
-  });
-}
-
-function makeTransitionFragments(effect) {
-  if (!['shatter', 'dissolve'].includes(effect)) return [];
-  const colors = ['#c58a35', '#e5c78d', '#527d68', '#7c6bb1', '#d86e58', '#61a4a1'];
-  const count = effect === 'shatter' ? 10 : 12;
-  return Array.from({ length: count }, (_, index) => {
-    const angle = (Math.PI * 2 * index) / count + (Math.random() - 0.5) * 0.28;
-    const distance = 78 + Math.random() * 130;
-    return {
-      id: `${Date.now()}-${Math.random()}-${index}`,
-      x: `${Math.round(Math.cos(angle) * distance)}px`,
-      y: `${Math.round(Math.sin(angle) * distance - 16)}px`,
-      rotate: `${Math.round((Math.random() - 0.5) * 360)}deg`,
-      delay: `${Math.round(Math.random() * 32)}ms`,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      size: `${8 + Math.round(Math.random() * 8)}px`,
-      shape: Math.random() > 0.55 ? 'circle' : 'shard',
-    };
-  });
-}
-
-function AnimationChoiceGroup({ label, description, value, options, onChange }) {
-  return (
-    <div>
-      <div className="mb-1 text-xs font-semibold" style={{ ...fontBody, color: C.ink }}>{label}</div>
-      {description && <p className="mb-2 text-[11px] leading-4" style={{ ...fontBody, color: C.inkSoft }}>{description}</p>}
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-        {options.map((option) => {
-          const active = value === option.id;
-          return <button key={option.id} type="button" aria-pressed={active} onClick={() => onChange(option.id)} className="flex min-h-10 items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors" style={{ ...fontBody, color: C.ink, background: active ? C.goldSoft : C.paper, borderColor: active ? C.gold : C.rule }}>
-            <span aria-hidden="true" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base" style={{ background: active ? C.surface : C.paperSoft }}>{option.symbol || (option.id === 'none' ? '○' : '✦')}</span>
-            <span className="text-[11px] font-medium leading-tight">{option.title}</span>
-          </button>;
-        })}
-      </div>
-    </div>
-  );
-}
-
-function QuizAnimationSettings({ open, onToggle, prefs, onChange }) {
-  return (
-    <section className="overflow-hidden rounded-xl border" style={{ background: C.surface, borderColor: C.rule }}>
-      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center justify-between gap-3 p-3 text-left" style={{ ...fontBody, color: C.ink }}>
-        <span className="flex items-center gap-2 text-sm font-medium"><Sparkles size={17} style={{ color: C.gold }} />Javob va o‘tish effektlari</span>
-        <ChevronDown size={17} style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform 180ms ease' }} />
-      </button>
-      {open && <div className="space-y-4 border-t p-3" style={{ borderColor: C.rule }}>
-        <AnimationChoiceGroup label="To‘g‘ri javob belgisi" description="Javob to‘g‘ri bo‘lsa, tanlagan effekt ko‘rinadi." value={prefs.correctAnimation} options={CORRECT_ANIMATION_OPTIONS} onChange={(value) => onChange({ correctAnimation: value })} />
-        <AnimationChoiceGroup label="Rangli tabrik" description="To‘g‘ri javobda yulduzlar, konfetti yoki nishonlar sochiladi." value={prefs.celebrationStyle || 'mixed'} options={CELEBRATION_STYLE_OPTIONS} onChange={(value) => onChange({ celebrationStyle: value })} />
-        <AnimationChoiceGroup label="Xato javob belgisi" description="Xatoni muloyim ko‘rsatadi, savol matnini berkitmaydi." value={prefs.wrongAnimation} options={WRONG_ANIMATION_OPTIONS} onChange={(value) => onChange({ wrongAnimation: value })} />
-        <div className="space-y-3 rounded-lg border p-2.5" style={{ borderColor: C.rule, background: C.paperSoft }}>
-          <div><div className="text-xs font-semibold" style={{ ...fontBody, color: C.ink }}>Keyingi savolga o‘tish</div><p className="mt-0.5 text-[11px] leading-4" style={{ ...fontBody, color: C.inkSoft }}>Reels ko‘rinishida joriy savol tanlangan uslubda yo‘qoladi. Ro‘yxatda oldingi savollar joyida qoladi.</p></div>
-          <AnimationChoiceGroup label="To‘g‘ri javobdan keyin" value={prefs.correctTransition || 'shatter'} options={CORRECT_TRANSITION_OPTIONS} onChange={(value) => onChange({ correctTransition: value })} />
-          <AnimationChoiceGroup label="Xato javobdan keyin" value={prefs.wrongTransition || 'fade'} options={WRONG_TRANSITION_OPTIONS} onChange={(value) => onChange({ wrongTransition: value })} />
-        </div>
-      </div>}
-    </section>
-  );
-}
-
+const LIST_ANCHOR_RATIO = 0.27; // keyingi savol ekranning shu balandligida to‘xtaydi (bosh barmoq yetadigan joy)
 
 function countAnsweredUnits(questions, answers) {
   return questions.reduce((count, question) => {
@@ -113,167 +24,73 @@ function countAnsweredUnits(questions, answers) {
     return count + (answer === undefined ? 0 : 1);
   }, 0);
 }
+function normalizeSetupConfig(init, total) {
+  const pickId = (options, value, fallback) => (options.some((option) => option.id === value) ? value : fallback);
+  const fontValue = Number(init.fontScale);
+  return {
+    immediate: !!init.immediate,
+    autoScroll: init.autoScroll !== false,
+    autoAdvanceCorrectSeconds: normalizedDelay(init.autoAdvanceCorrectSeconds, 2),
+    autoAdvanceWrongSeconds: normalizedDelay(init.autoAdvanceWrongSeconds, 3),
+    correctAnimation: pickId(CORRECT_ANIMATION_OPTIONS, init.correctAnimation, 'pop'),
+    wrongAnimation: pickId(WRONG_ANIMATION_OPTIONS, init.wrongAnimation, 'shake'),
+    celebrationStyle: pickId(CELEBRATION_STYLE_OPTIONS, init.celebrationStyle, 'mixed'),
+    correctTransition: pickId(CORRECT_TRANSITION_OPTIONS, init.correctTransition, 'shatter'),
+    wrongTransition: pickId(WRONG_TRANSITION_OPTIONS, init.wrongTransition, 'fade'),
+    motion: pickId(MOTION_OPTIONS, init.motion, 'full'),
+    adaptiveFeedback: !!init.adaptiveFeedback,
+    viewMode: init.viewMode === 'reels' ? 'reels' : 'list',
+    shuffle: !!init.shuffle,
+    mode: init.mode || 'all', // all | random | first | split
+    count: Math.max(1, Math.min(init.count || 5, total)),
+    partsTotal: Math.max(2, Math.min(total, Number(init.partsTotal) || 2)),
+    partIndex: init.partIndex || 1,
+    fontScale: Number.isFinite(fontValue) && fontValue > 0 ? Math.max(0.7, Math.min(1.3, fontValue)) : 0.85,
+  };
+}
+
 export function QuizSetupPanel({ test, onExit, onStart, initialConfig, onSavePrefs }) {
   const total = test.questions.length;
   const unitTotal = getQuestionCount(test.questions);
   const itemLabel = test.questions.some((question) => question.type === 'matching') ? `${unitTotal} ta moslik` : `${unitTotal} ta savol`;
-  const init = initialConfig || DEFAULT_TEST_PREFS;
-  const [immediate, setImmediate] = useState(!!init.immediate);
-  const [autoScroll, setAutoScroll] = useState(init.autoScroll !== false);
-  const [autoAdvanceCorrectSeconds, setAutoAdvanceCorrectSeconds] = useState(normalizedDelay(init.autoAdvanceCorrectSeconds, 2));
-  const [autoAdvanceWrongSeconds, setAutoAdvanceWrongSeconds] = useState(normalizedDelay(init.autoAdvanceWrongSeconds, 3));
-  const [correctAnimation, setCorrectAnimation] = useState(CORRECT_ANIMATION_OPTIONS.some((option) => option.id === init.correctAnimation) ? init.correctAnimation : 'pop');
-  const [wrongAnimation, setWrongAnimation] = useState(WRONG_ANIMATION_OPTIONS.some((option) => option.id === init.wrongAnimation) ? init.wrongAnimation : 'shake');
-  const [celebrationStyle, setCelebrationStyle] = useState(CELEBRATION_STYLE_OPTIONS.some((option) => option.id === init.celebrationStyle) ? init.celebrationStyle : 'mixed');
-  const [correctTransition, setCorrectTransition] = useState(CORRECT_TRANSITION_OPTIONS.some((option) => option.id === init.correctTransition) ? init.correctTransition : 'shatter');
-  const [wrongTransition, setWrongTransition] = useState(WRONG_TRANSITION_OPTIONS.some((option) => option.id === init.wrongTransition) ? init.wrongTransition : 'fade');
-  const [animationsOpen, setAnimationsOpen] = useState(false);
-  const [adaptiveFeedback, setAdaptiveFeedback] = useState(!!init.adaptiveFeedback);
-  const [viewMode, setViewMode] = useState(init.viewMode === 'reels' ? 'reels' : 'list');
-  const [shuffle, setShuffle] = useState(!!init.shuffle);
-  const [mode, setMode] = useState(init.mode || 'all'); // all | random | first | split
-  const [count, setCount] = useState(Math.min(init.count || 5, total));
-  const [partsTotal, setPartsTotal] = useState(Math.max(2, Math.min(total, Number(init.partsTotal) || 2)));
-  const [partsTotalDraft, setPartsTotalDraft] = useState(String(Math.max(2, Math.min(total, Number(init.partsTotal) || 2))));
-  const [partIndex, setPartIndex] = useState(init.partIndex || 1);
-  const [fontScale] = useState(() => {
-    const value = Number(init.fontScale);
-    return Number.isFinite(value) && value > 0 ? Math.max(0.7, Math.min(1.3, value)) : 0.85;
-  });
+  const [cfg, setCfg] = useState(() => normalizeSetupConfig(initialConfig || DEFAULT_TEST_PREFS, total));
+  const patch = (changes) => setCfg((current) => ({ ...current, ...changes }));
+  const { theme, toggleTheme } = useContext(ThemeContext);
   const lastSavedSetupPrefsRef = useRef(null);
 
   useEffect(() => {
     if (!onSavePrefs) return;
-    const next = { immediate, autoScroll, autoAdvanceCorrectSeconds, autoAdvanceWrongSeconds, correctAnimation, wrongAnimation, celebrationStyle, correctTransition, wrongTransition, adaptiveFeedback, viewMode, fontScale, shuffle, mode, count, partsTotal, partIndex };
-    const serialized = JSON.stringify(next);
+    const serialized = JSON.stringify(cfg);
     if (lastSavedSetupPrefsRef.current === serialized) return;
     const changed = lastSavedSetupPrefsRef.current !== null;
     lastSavedSetupPrefsRef.current = serialized;
-    if (changed) onSavePrefs(next);
-  }, [onSavePrefs, immediate, autoScroll, autoAdvanceCorrectSeconds, autoAdvanceWrongSeconds, correctAnimation, wrongAnimation, celebrationStyle, correctTransition, wrongTransition, adaptiveFeedback, viewMode, fontScale, shuffle, mode, count, partsTotal, partIndex]);
+    if (changed) onSavePrefs(cfg);
+  }, [onSavePrefs, cfg]);
 
   function start() {
-    const cfg = { immediate, autoScroll, autoAdvanceCorrectSeconds, autoAdvanceWrongSeconds, correctAnimation, wrongAnimation, celebrationStyle, correctTransition, wrongTransition, adaptiveFeedback, viewMode, fontScale, shuffle, mode, count, partsTotal, partIndex };
     const questions = computeQuizQuestions(test, cfg);
     if (questions.length === 0) return;
     onStart({ ...cfg, questions });
   }
 
-  const parts = Math.max(2, Math.min(partsTotal, total));
-
   return (
-    <div>
-      <button
-        onClick={onExit}
-        className="inline-flex items-center gap-1 text-[15px] mb-5 focus-visible:outline focus-visible:outline-2"
-        style={{ ...fontBody, color: C.inkSoft, outlineColor: C.gold }}
-      >
-        <ArrowLeft size={15} /> Barcha testlar
+    <div className="pb-4">
+      <button onClick={onExit} className="mb-5 inline-flex min-h-10 items-center gap-1 text-[15px] focus-visible:outline focus-visible:outline-2" style={{ ...fontBody, color: C.inkSoft, outlineColor: C.gold }}>
+        <ArrowLeft size={16} /> Barcha testlar
       </button>
+      <h3 className="mb-1 text-2xl sm:text-3xl" style={{ ...fontDisplay, color: C.ink, fontWeight: 600 }}>{test.title}</h3>
+      {test.description && <p className="mb-3 text-[15px]" style={{ ...fontBody, color: C.inkSoft }}>{test.description}</p>}
+      <div className="mb-5 text-xs" style={{ ...fontMono, color: C.gold }}>{itemLabel} mavjud</div>
 
-      <h3 className="text-2xl sm:text-3xl mb-1" style={{ ...fontDisplay, color: C.ink, fontWeight: 600 }}>{test.title}</h3>
-      {test.description && <p className="text-[15px] mb-5" style={{ ...fontBody, color: C.inkSoft }}>{test.description}</p>}
-      <div className="text-xs mb-6" style={{ ...fontMono, color: C.gold }}>{itemLabel} mavjud</div>
-
-      <section className="mb-4 rounded-2xl border p-3 sm:p-4" style={{ background: C.surface, borderColor: C.rule }} aria-label="Test ko‘rinishini tanlash">
-        <div className="mb-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink }}>Ishlash uslubi</div>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { id: 'reels', title: 'Reels', detail: 'Yuqoriga yoki pastga suring' },
-            { id: 'list', title: 'Ro‘yxat', detail: 'Savollar ketma-ket ko‘rinadi' },
-          ].map((option) => {
-            const active = viewMode === option.id;
-            return <button key={option.id} type="button" onClick={() => setViewMode(option.id)} aria-pressed={active} className="rounded-xl border px-3 py-2.5 text-left transition-colors" style={{ ...fontBody, color: C.ink, background: active ? C.goldSoft : C.paper, borderColor: active ? C.gold : C.rule }}>
-              <span className="block text-sm font-semibold">{option.title}</span>
-              <span className="mt-0.5 block text-[11px]" style={{ color: C.inkSoft }}>{option.detail}</span>
-            </button>;
-          })}
-        </div>
+      <section className="rounded-3xl border p-3 sm:p-4" style={{ background: C.surface, borderColor: C.rule }} aria-label="Test sozlamalari">
+        <QuizSettingsPanel values={cfg} onChange={patch} questions={{ total }} theme={theme} onToggleTheme={toggleTheme} onFontScale={(fontScale) => patch({ fontScale })} />
       </section>
 
-      <section className="mb-5 space-y-2" aria-label="Javob va o‘tish sozlamalari">
-        <button type="button" role="switch" aria-checked={immediate} onClick={() => setImmediate((value) => !value)} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left" style={{ background: C.surface, borderColor: C.rule }}>
-          <span><span className="block text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Javobdan keyin natijani ko‘rsatish</span><span className="mt-0.5 block text-xs" style={{ ...fontBody, color: C.inkSoft }}>Faqat variantli savollarda javobni darhol ko‘rsatadi.</span></span>
-          <span className="h-6 w-11 shrink-0 rounded-full p-1" style={{ background: immediate ? C.accent : C.rule }}><i className="block h-4 w-4 rounded-full transition-transform" style={{ background: C.white, transform: immediate ? 'translateX(20px)' : 'translateX(0)' }} /></span>
+      <div className="sticky bottom-3 z-10 mt-5">
+        <button type="button" onClick={start} className="flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-2xl text-[16px] font-bold text-white active:scale-[.98]" style={{ ...fontBody, background: C.cover, boxShadow: '0 12px 26px -10px rgba(43,63,168,.65)', transition: 'transform .12s' }}>
+          <Play size={19} fill="currentColor" />Testni boshlash
         </button>
-        <button type="button" role="switch" aria-checked={autoScroll} onClick={() => setAutoScroll((value) => !value)} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left" style={{ background: C.surface, borderColor: C.rule }}>
-          <span><span className="block text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Javobdan keyin keyingisiga o‘tish</span><span className="mt-0.5 block text-xs" style={{ ...fontBody, color: C.inkSoft }}>Reels’da keyingi savolga suradi, ro‘yxatda pastga olib boradi.</span></span>
-          <span className="h-6 w-11 shrink-0 rounded-full p-1" style={{ background: autoScroll ? C.accent : C.rule }}><i className="block h-4 w-4 rounded-full transition-transform" style={{ background: C.white, transform: autoScroll ? 'translateX(20px)' : 'translateX(0)' }} /></span>
-        </button>
-        <button type="button" role="switch" aria-checked={adaptiveFeedback} onClick={() => setAdaptiveFeedback((value) => !value)} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left" style={{ background: C.surface, borderColor: C.rule }}>
-          <span><span className="block text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Javobga mos qisqa fikrlar</span><span className="mt-0.5 block text-xs" style={{ ...fontBody, color: C.inkSoft }}>To‘g‘ri yoki xatoga qarab ixcham izoh chiqadi. Odatiy holatda o‘chiq.</span></span>
-          <span className="h-6 w-11 shrink-0 rounded-full p-1" style={{ background: adaptiveFeedback ? C.accent : C.rule }}><i className="block h-4 w-4 rounded-full transition-transform" style={{ background: C.white, transform: adaptiveFeedback ? 'translateX(20px)' : 'translateX(0)' }} /></span>
-        </button>
-        {autoScroll && <section className="rounded-xl border p-3" style={{ background: C.surface, borderColor: C.rule }} aria-label="Avtomatik o‘tish vaqti">
-          <div className="mb-2 text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Keyingisiga o‘tish vaqti</div>
-          <div className="grid grid-cols-2 gap-2">
-            {[['To‘g‘ri javob', autoAdvanceCorrectSeconds, setAutoAdvanceCorrectSeconds], ['Xato javob', autoAdvanceWrongSeconds, setAutoAdvanceWrongSeconds]].map(([label, value, setValue]) => <label key={label} className="min-w-0 text-xs" style={{ ...fontBody, color: C.inkSoft }}>{label}<select value={value} onChange={(event) => setValue(Number(event.target.value))} className="mt-1 w-full rounded-lg border px-2 py-2 text-sm" style={{ ...fontMono, color: C.ink, background: C.paper, borderColor: C.rule }} aria-label={`${label}dan keyin kutish`}>{AUTO_ADVANCE_DELAYS.map((seconds) => <option key={seconds} value={seconds}>{seconds} soniya</option>)}</select></label>)}
-          </div>
-        </section>}
-        <QuizAnimationSettings open={animationsOpen} onToggle={() => setAnimationsOpen((open) => !open)} prefs={{ correctAnimation, wrongAnimation, celebrationStyle, correctTransition, wrongTransition }} onChange={(patch) => {
-          if (patch.correctAnimation) setCorrectAnimation(patch.correctAnimation);
-          if (patch.wrongAnimation) setWrongAnimation(patch.wrongAnimation);
-          if (patch.celebrationStyle) setCelebrationStyle(patch.celebrationStyle);
-          if (patch.correctTransition) setCorrectTransition(patch.correctTransition);
-          if (patch.wrongTransition) setWrongTransition(patch.wrongTransition);
-        }} />
-        <div className="flex flex-wrap gap-2 pt-1"><SettingChip active={shuffle} onClick={() => setShuffle((value) => !value)}>Savollarni aralashtirish</SettingChip></div>
-      </section>
-
-      <div className="mb-6">
-        <div className="text-xs uppercase tracking-wide mb-2" style={{ ...fontMono, color: C.inkSoft }}>Savollar toʻplami</div>
-        <div className="flex flex-wrap gap-2 items-center">
-          <SettingChip active={mode === 'all'} onClick={() => setMode('all')}>Hammasi ({total})</SettingChip>
-          <SettingChip active={mode === 'random'} onClick={() => setMode('random')}>Tasodifiy N ta</SettingChip>
-          <SettingChip active={mode === 'first'} onClick={() => setMode('first')}>Dastlabki N ta</SettingChip>
-          {total > 1 && <SettingChip active={mode === 'split'} onClick={() => setMode('split')}>Qismlarga boʻlib</SettingChip>}
-
-          {(mode === 'random' || mode === 'first') && (
-            <input
-              type="number"
-              min={1}
-              max={total}
-              value={count}
-              onChange={(e) => setCount(Math.max(1, Math.min(total, Number(e.target.value) || 1)))}
-              className="w-16 px-2 py-1.5 rounded-sm text-[13px] outline-none"
-              style={{ ...fontMono, color: C.ink, background: C.surface, border: `1px solid ${C.rule}` }}
-            />
-          )}
-
-          {mode === 'split' && (
-            <>
-              <span className="text-[13px]" style={{ ...fontBody, color: C.inkSoft }}>Necha qism:</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                minLength={1}
-                maxLength={String(total).length}
-                value={partsTotalDraft}
-                onFocus={(event) => event.currentTarget.select()}
-                onChange={(e) => { const draft = e.target.value.replace(/\D/g, '').slice(0, String(total).length); setPartsTotalDraft(draft); if (draft) { setPartsTotal(Math.max(2, Math.min(total, Number(draft)))); setPartIndex(1); } }}
-                onBlur={() => { const normalized = Math.max(2, Math.min(total, Number(partsTotalDraft) || 2)); setPartsTotal(normalized); setPartsTotalDraft(String(normalized)); setPartIndex((index) => Math.min(index, Math.max(2, Math.min(normalized, total)))); }}
-                aria-label="Qismlar soni"
-                className="w-14 px-2 py-1.5 rounded-sm text-[13px] outline-none"
-                style={{ ...fontMono, color: C.ink, background: C.surface, border: `1px solid ${C.rule}` }}
-              />
-              <span className="text-[13px]" style={{ ...fontBody, color: C.inkSoft }}>Qaysi qism:</span>
-              <select
-                value={partIndex}
-                onChange={(e) => setPartIndex(Number(e.target.value))}
-                className="px-2 py-1.5 rounded-sm text-[13px] outline-none"
-                style={{ ...fontMono, color: C.ink, background: C.surface, border: `1px solid ${C.rule}` }}
-              >
-                {Array.from({ length: parts }, (_, i) => i + 1).map((p) => (
-                  <option key={p} value={p}>{p}-qism</option>
-                ))}
-              </select>
-            </>
-          )}
-        </div>
       </div>
-
-      <SolidButton onClick={start} icon={Award}>Testni boshlash</SolidButton>
     </div>
   );
 }
@@ -290,8 +107,11 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
   const [answers, setAnswers] = useState(() => initialProgress?.answers || {});
   const answersRef = useRef(initialProgress?.answers || {});
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(() => Math.max(0, Math.min(questions.length - 1, Number(initialProgress?.questionIndex) || 0)));
+  const playerPrefsRef = useRef(null);
   const [playerPrefs, setPlayerPrefs] = useState(() => ({ ...DEFAULT_TEST_PREFS, ...config }));
   const viewMode = playerPrefs.viewMode === 'reels' ? 'reels' : 'list';
+  playerPrefsRef.current = playerPrefs;
+  const motionLevel = resolveMotion(playerPrefs.motion || 'full');
   const [playerSettingsOpen, setPlayerSettingsOpen] = useState(false);
   const [playerAnimationsOpen, setPlayerAnimationsOpen] = useState(false);
   const [questionMapOpen, setQuestionMapOpen] = useState(false);
@@ -306,7 +126,11 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     try { return Math.max(0.7, Math.min(1.3, Number(localStorage.getItem('upcourse-quiz-font-scale')) || 0.85)); } catch { return 0.85; }
   });
   const [revealed, setRevealed] = useState({});
-  const [celebrationParticles, setCelebrationParticles] = useState(null);
+  const [settledIds, setSettledIds] = useState(() => new Set());
+  const [arriveId, setArriveId] = useState(null);
+  const [feedbackToast, setFeedbackToast] = useState(null);
+  const [streak, setStreak] = useState(0);
+  const [headerH, setHeaderH] = useState(104);
   const [transitioningQuestion, setTransitioningQuestion] = useState(null);
   const [finished, setFinished] = useState(false);
   const finishedRef = useRef(false);
@@ -323,7 +147,14 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
   const resultSummaryRef = useRef(null);
   const autoScrollTimerRef = useRef(null);
   const autoExitTimerRef = useRef(null);
-  const celebrationTimerRef = useRef(null);
+  const fxRef = useRef(null);
+  const toastTimerRef = useRef(null);
+  const streakRef = useRef({ current: 0, best: 0, wrongRun: 0, prevWasWrong: false, lastAt: Date.now() });
+  const streakCountedRef = useRef(new Set());
+  const feedbackHistoryRef = useRef([]);
+  const controlsRef = useRef(null);
+  const scrollAnimRef = useRef(0);
+  const fontSaveTimerRef = useRef(null);
   const noticeTimerRef = useRef(null);
   const feedbackOutcomesRef = useRef([]);
   const feedbackQuestionIdsRef = useRef(new Set());
@@ -388,7 +219,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
       if (!visible) return;
       const index = Number(visible.target.dataset.questionIndex);
       if (Number.isInteger(index)) setCurrentQuestionIndex(index);
-    }, { root: listContainerRef.current, rootMargin: '-12% 0px -56% 0px', threshold: [0.15, 0.35, 0.6] });
+    }, { root: listContainerRef.current, rootMargin: '-16% 0px -60% 0px', threshold: [0.15, 0.35, 0.6] });
     Object.values(questionRefs.current).forEach((node) => { if (node) observer.observe(node); });
     return () => observer.disconnect();
   }, [finished, viewMode, visibleListCount, questions.length]);
@@ -417,7 +248,15 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     onExit();
   }
 
-  useEffect(() => () => { clearTimeout(autoScrollTimerRef.current); clearTimeout(autoExitTimerRef.current); clearTimeout(celebrationTimerRef.current); clearTimeout(autoFinishTimerRef.current); clearTimeout(noticeTimerRef.current); }, []);
+  useEffect(() => () => { clearTimeout(autoScrollTimerRef.current); clearTimeout(autoExitTimerRef.current); clearTimeout(toastTimerRef.current); clearTimeout(fontSaveTimerRef.current); cancelAnimationFrame(scrollAnimRef.current); clearTimeout(autoFinishTimerRef.current); clearTimeout(noticeTimerRef.current); }, []);
+
+  useEffect(() => {
+    const node = controlsRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => setHeaderH(node.offsetHeight || 104));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [viewMode, finished]);
 
   useEffect(() => {
     if (finished) return;
@@ -455,21 +294,29 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     onSavePrefs?.(savedPrefs);
   }
 
-  function triggerCorrectCelebration(question, answer) {
-    clearTimeout(celebrationTimerRef.current);
-    if (!playerPrefs.immediate || question?.type === 'open' || !isQuestionCorrect(question, answer) || playerPrefs.celebrationStyle === 'none') {
-      setCelebrationParticles(null);
-      return;
-    }
-    setCelebrationParticles(makeCelebrationParticles(playerPrefs.celebrationStyle || 'mixed'));
-    celebrationTimerRef.current = setTimeout(() => setCelebrationParticles(null), 760);
+  function celebrate(question, answer, anchorEl, questionIndex) {
+    const fx = fxRef.current;
+    if (!fx || !playerPrefs.immediate || question?.type === 'open') return;
+    const correct = isQuestionCorrect(question, answer);
+    if (!correct && !anchorEl) return;
+    const badge = anchorEl?.firstElementChild || anchorEl;
+    const rect = (badge || questionRefs.current[questionIndex])?.getBoundingClientRect?.();
+    if (!rect) return;
+    const x = badge ? rect.left + rect.width / 2 : rect.left + rect.width / 2;
+    const y = badge ? rect.top + rect.height / 2 : rect.top + Math.min(rect.height / 2, 170);
+    if (correct) { if (playerPrefs.celebrationStyle !== 'none') fx.burst({ x, y, style: playerPrefs.celebrationStyle || 'mixed' }); } else fx.ripple({ x, y, color: '#D9483B' });
   }
 
   function setQuizFontScale(value) {
     const next = Math.round(Math.max(0.7, Math.min(1.3, value)) * 20) / 20;
     setFontScale(next);
+    setPlayerPrefs((current) => ({ ...current, fontScale: next }));
     try { localStorage.setItem('upcourse-quiz-font-scale', String(next)); } catch {}
-    updatePlayerPrefs({ fontScale: next });
+    clearTimeout(fontSaveTimerRef.current);
+    fontSaveTimerRef.current = setTimeout(() => {
+      const { questions: _selectedQuestions, ...savedPrefs } = playerPrefsRef.current || {};
+      onSavePrefs?.({ ...savedPrefs, fontScale: next });
+    }, 450);
   }
 
   function goToQuestion(index) {
@@ -500,31 +347,42 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     setQuestionMapOpen(false);
   }
 
+  function listAnchorTop(container) {
+    // Savol ekranning yuqori qismida emas, bosh barmoq oson yetadigan balandlikda to‘xtaydi.
+    const header = controlsRef.current;
+    const headerBottom = controlsVisible && header ? header.getBoundingClientRect().bottom - container.getBoundingClientRect().top : 56;
+    return Math.max(headerBottom + 14, container.clientHeight * LIST_ANCHOR_RATIO);
+  }
+
+  function cancelListScroll() {
+    cancelAnimationFrame(scrollAnimRef.current);
+    listProgrammaticScrollUntilRef.current = 0;
+  }
+
   function scrollListToQuestion(index, behavior = 'smooth', onScrollEnd) {
-    // Keep automatic navigation inside the quiz scroller. scrollIntoView may
-    // also move the page/webview itself and repeatedly trigger the observer.
+    // Avtomatik o‘tish quiz konteyneri ichida qoladi (sahifaning o‘zi qimirlamaydi),
+    // harakat esa o‘z easing'imiz bilan — telefonlardagi "sakrash"larsiz.
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const container = listContainerRef.current;
       const target = questionRefs.current[index];
-      if (!container || !target) return;
-      const containerTop = container.getBoundingClientRect().top;
-      const targetTop = target.getBoundingClientRect().top;
-      const top = container.scrollTop + targetTop - containerTop - 96;
-      listProgrammaticScrollUntilRef.current = performance.now() + (behavior === 'smooth' ? 850 : 100);
-      let settled = false;
-      let fallbackTimer;
-      const finishScroll = () => {
-        if (settled) return;
-        settled = true;
-        container.removeEventListener('scrollend', finishScroll);
-        window.clearTimeout(fallbackTimer);
-        onScrollEnd?.();
+      if (!container || !target) { onScrollEnd?.(); return; }
+      cancelAnimationFrame(scrollAnimRef.current);
+      const from = container.scrollTop;
+      const to = Math.max(0, from + target.getBoundingClientRect().top - container.getBoundingClientRect().top - listAnchorTop(container));
+      const distance = to - from;
+      const instant = behavior !== 'smooth' || motionLevel === 'off' || Math.abs(distance) < 2;
+      const duration = instant ? 0 : Math.max(520, Math.min(950, 400 + Math.abs(distance) * 0.35));
+      listProgrammaticScrollUntilRef.current = performance.now() + duration + 160;
+      if (!duration) { container.scrollTop = to; onScrollEnd?.(); return; }
+      const startedAt = performance.now();
+      const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
+      const step = (now) => {
+        const t = Math.min(1, (now - startedAt) / duration);
+        container.scrollTop = from + distance * ease(t);
+        if (t < 1) scrollAnimRef.current = requestAnimationFrame(step);
+        else onScrollEnd?.();
       };
-      if (onScrollEnd) {
-        container.addEventListener('scrollend', finishScroll, { once: true });
-        fallbackTimer = window.setTimeout(finishScroll, behavior === 'smooth' ? 1100 : 0);
-      }
-      container.scrollTo({ top: Math.max(0, top), behavior });
+      scrollAnimRef.current = requestAnimationFrame(step);
     }));
   }
 
@@ -579,48 +437,73 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     if (countAnsweredUnits([question], { [question.id]: answer }) === 0) return;
     const correct = isQuestionCorrect(question, answer);
     const delay = normalizedDelay(correct ? playerPrefs.autoAdvanceCorrectSeconds : playerPrefs.autoAdvanceWrongSeconds, correct ? 2 : 3);
-    if (playerPrefs.immediate && playerPrefs.adaptiveFeedback && !feedbackQuestionIdsRef.current.has(question.id)) {
-      feedbackQuestionIdsRef.current.add(question.id);
-      const previousOutcomes = feedbackOutcomesRef.current;
-      const recentOutcomes = [...previousOutcomes.slice(-2), correct];
-      const previousWasWrong = previousOutcomes.length > 0 && previousOutcomes[previousOutcomes.length - 1] === false;
-      const recentAccuracy = recentOutcomes.filter(Boolean).length / recentOutcomes.length;
-      feedbackOutcomesRef.current = [...previousOutcomes, correct];
-      setAnswerNoticeTone(correct ? 'correct' : 'wrong');
-      setAutoAdvanceNotice(correct
-        ? previousWasWrong
-          ? 'Xatoni tahlil qildingiz — bu safar to‘g‘ri.'
-          : recentOutcomes.length >= 3 && recentAccuracy >= 0.8
-            ? 'Javoblaringiz aniq. Shu diqqatni saqlang.'
-            : 'To‘g‘ri javob. Sababini ham yodda saqlang.'
-        : recentOutcomes.length >= 3 && recentAccuracy < 0.5
-          ? 'Bu mavzuni yana bir ko‘rib chiqish foydali bo‘ladi.'
-          : 'Bu safar xato. To‘g‘ri javob bilan farqini toping.');
+
+    // Seriya hisobi — har bir savolga faqat bir marta.
+    let stats = null;
+    if (playerPrefs.immediate && !streakCountedRef.current.has(question.id)) {
+      streakCountedRef.current.add(question.id);
+      const record = streakRef.current;
+      const now = Date.now();
+      const prevStreak = record.current;
+      const prevWasWrong = record.prevWasWrong;
+      record.current = correct ? record.current + 1 : 0;
+      record.wrongRun = correct ? 0 : record.wrongRun + 1;
+      record.best = Math.max(record.best, record.current);
+      record.prevWasWrong = !correct;
+      const fast = now - record.lastAt < 4200;
+      record.lastAt = now;
+      setStreak(record.current);
+      stats = { correct, streak: record.current, prevStreak, wrongRun: record.wrongRun, prevWasWrong, best: record.best, fast };
+    }
+    if (stats && playerPrefs.adaptiveFeedback) {
+      const feedback = pickFeedback(stats, feedbackHistoryRef.current);
+      setAnswerNoticeTone(feedback.tone);
+      setAutoAdvanceNotice(feedback.title); // Reels ko‘rinishi shu matndan foydalanadi
+      clearTimeout(toastTimerRef.current);
+      setFeedbackToast({ ...feedback, key: Date.now() });
+      toastTimerRef.current = setTimeout(() => setFeedbackToast(null), 2700);
+      if (feedback.milestone) window.setTimeout(() => fxRef.current?.cannon({ style: playerPrefs.celebrationStyle || 'mixed' }), 280);
       if (!playerPrefs.autoScroll) noticeTimerRef.current = setTimeout(() => setAutoAdvanceNotice(''), 2400);
     }
     if (!playerPrefs.autoScroll) return;
     autoAdvanceQuestionRef.current = questionIndex;
-    const nextIndex = questionIndex + 1;
     const exitEffect = correct ? (playerPrefs.correctTransition || 'shatter') : (playerPrefs.wrongTransition || 'fade');
-    const exitDuration = ['shatter', 'dissolve', 'fly', 'slide'].includes(exitEffect) ? 420 : 240;
     autoScrollTimerRef.current = setTimeout(() => {
       if (autoAdvanceQuestionRef.current !== questionIndex) return;
-      autoAdvanceQuestionRef.current = null;
-      clearTimeout(autoExitTimerRef.current);
-      setTransitioningQuestion(null);
-      setAutoAdvanceNotice('');
       const nextIndex = questionIndex + 1;
       if (nextIndex >= questions.length) {
+        autoAdvanceQuestionRef.current = null;
+        setAutoAdvanceNotice('');
         submit(answersRef.current);
         return;
       }
       if (viewMode === 'list') {
+        // 1) javob berilgan savol tanlangan uslubda "o‘tib ketadi" va xiralashadi,
+        // 2) ro‘yxat yumshoq easing bilan siljiydi, 3) keyingi savol joyiga "kelib" o‘rnashadi.
+        setAutoAdvanceNotice('');
+        setTransitioningQuestion({ questionId: question.id, effect: exitEffect });
+        setSettledIds((current) => new Set(current).add(question.id));
         setVisibleListCount((count) => Math.max(count, Math.min(questions.length, nextIndex + 1)));
-        scrollListToQuestion(nextIndex, 'smooth', () => setCurrentQuestionIndex(nextIndex));
-      } else if (reelsAdvanceRef.current) {
-        reelsAdvanceRef.current(nextIndex);
+        const node = questionRefs.current[questionIndex];
+        if (exitEffect === 'shatter' && node) {
+          const rect = node.getBoundingClientRect();
+          fxRef.current?.shards({ x: rect.left + rect.width / 2, y: rect.top + Math.min(rect.height / 2, 150) });
+        }
+        autoExitTimerRef.current = setTimeout(() => {
+          if (autoAdvanceQuestionRef.current !== questionIndex) return;
+          setArriveId(questions[nextIndex]?.id ?? null);
+          scrollListToQuestion(nextIndex, 'smooth', () => {
+            autoAdvanceQuestionRef.current = null;
+            setTransitioningQuestion(null);
+            setCurrentQuestionIndex(nextIndex);
+            window.setTimeout(() => setArriveId(null), 1400);
+          });
+        }, exitEffect === 'none' || motionLevel !== 'full' ? 0 : 170);
       } else {
-        setCurrentQuestionIndex(nextIndex);
+        autoAdvanceQuestionRef.current = null;
+        setAutoAdvanceNotice('');
+        if (reelsAdvanceRef.current) reelsAdvanceRef.current(nextIndex);
+        else setCurrentQuestionIndex(nextIndex);
       }
     }, delay * 1000);
   }
@@ -628,7 +511,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
   function createPauseSnapshot() {
     const { questions: _selectedQuestions, ...prefs } = config;
     const currentAnswers = answersRef.current;
-    return { testId: test.id, testTitle: test.title, questionIds: questions.map((question) => question.id), optionOrders: questions.flatMap((question) => Array.isArray(question.optionOrder) ? [{ id: question.id, order: question.optionOrder }] : []), questionIndex: currentQuestionIndex, prefs: { ...prefs, immediate: playerPrefs.immediate, autoScroll: playerPrefs.autoScroll, autoAdvanceCorrectSeconds: playerPrefs.autoAdvanceCorrectSeconds, autoAdvanceWrongSeconds: playerPrefs.autoAdvanceWrongSeconds, correctAnimation: playerPrefs.correctAnimation, wrongAnimation: playerPrefs.wrongAnimation, celebrationStyle: playerPrefs.celebrationStyle, correctTransition: playerPrefs.correctTransition, wrongTransition: playerPrefs.wrongTransition, adaptiveFeedback: playerPrefs.adaptiveFeedback, viewMode: playerPrefs.viewMode, fontScale, shuffle: playerPrefs.shuffle }, answers: currentAnswers, seconds, answeredCount: countAnsweredUnits(questions, currentAnswers), totalCount, savedAt: new Date().toISOString(), hiddenOnHome: false };
+    return { testId: test.id, testTitle: test.title, questionIds: questions.map((question) => question.id), optionOrders: questions.flatMap((question) => Array.isArray(question.optionOrder) ? [{ id: question.id, order: question.optionOrder }] : []), questionIndex: currentQuestionIndex, prefs: { ...prefs, immediate: playerPrefs.immediate, autoScroll: playerPrefs.autoScroll, autoAdvanceCorrectSeconds: playerPrefs.autoAdvanceCorrectSeconds, autoAdvanceWrongSeconds: playerPrefs.autoAdvanceWrongSeconds, correctAnimation: playerPrefs.correctAnimation, wrongAnimation: playerPrefs.wrongAnimation, celebrationStyle: playerPrefs.celebrationStyle, correctTransition: playerPrefs.correctTransition, wrongTransition: playerPrefs.wrongTransition, adaptiveFeedback: playerPrefs.adaptiveFeedback, motion: playerPrefs.motion, viewMode: playerPrefs.viewMode, fontScale, shuffle: playerPrefs.shuffle }, answers: currentAnswers, seconds, answeredCount: countAnsweredUnits(questions, currentAnswers), totalCount, savedAt: new Date().toISOString(), hiddenOnHome: false };
   }
 
   async function pauseAndExit() {
@@ -685,7 +568,7 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     }
   }
 
-  function select(qid, idx) {
+  function select(qid, idx, anchorEl) {
     if (finished) return;
     const next = { ...answersRef.current, [qid]: idx };
     answersRef.current = next;
@@ -693,8 +576,9 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     if (playerPrefs.immediate) setRevealed((r) => ({ ...r, [qid]: true }));
     const question = questions.find((item) => item.id === qid);
     if (question) {
-      triggerCorrectCelebration(question, idx);
-      scheduleAutoAdvance(question, questions.findIndex((item) => item.id === qid), idx);
+      const questionIndex = questions.findIndex((item) => item.id === qid);
+      celebrate(question, idx, anchorEl, questionIndex);
+      scheduleAutoAdvance(question, questionIndex, idx);
     }
   }
 
@@ -712,8 +596,9 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
       setRevealed((revealedAnswers) => ({ ...revealedAnswers, [qid]: true }));
     }
     if (question && matchingComplete) {
-      triggerCorrectCelebration(question, nextMatching);
-      scheduleAutoAdvance(question, questions.findIndex((item) => item.id === qid), nextMatching);
+      const questionIndex = questions.findIndex((item) => item.id === qid);
+      celebrate(question, nextMatching, null, questionIndex);
+      scheduleAutoAdvance(question, questionIndex, nextMatching);
     }
     if (matchingOnly) {
       const allCorrect = questions.every((question) => getQuestionScore(question, next[question.id]) === getQuestionCount([question]));
@@ -899,32 +784,32 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     );
   }
 
+  const quizPal = { ink: C.ink, soft: C.inkSoft, surface: C.surface, paper: C.paper, rule: C.rule, accent: C.cover };
   const renderQuestionCard = (question, index, reel = false) => {
     const answer = answers[question.id];
     const showResult = playerPrefs.immediate && question.type !== 'open' && !!revealed[question.id];
-    const exitEffect = reel && transitioningQuestion?.questionId === question.id ? transitioningQuestion.effect : null;
+    const exitEffect = transitioningQuestion?.questionId === question.id ? transitioningQuestion.effect : null;
+    const settled = !reel && settledIds.has(question.id);
+    const arriving = !reel && arriveId === question.id;
+    const outClass = exitEffect && !['none', 'fade'].includes(exitEffect) ? `quiz-out-${exitEffect}` : '';
+    const layoutClass = reel
+      ? 'quiz-reel-enter flex h-full min-h-0 w-full flex-col'
+      : `quiz-card ${question.type === 'matching' ? 'w-full border-b pb-2 pt-0.5 last:border-b-0' : 'w-full border-b py-5 last:border-b-0'}`;
     return (
       <article
         key={question.id}
         ref={(node) => { if (node) questionRefs.current[index] = node; else delete questionRefs.current[index]; }}
         data-question-index={index}
         aria-labelledby={`quiz-question-title-${index}`}
-        className={`relative ${reel ? 'quiz-reel-enter flex h-full min-h-0 w-full flex-col' : question.type === 'matching' ? 'w-full border-b pb-2 pt-0.5 last:border-b-0' : 'w-full border-b py-5 last:border-b-0'} ${exitEffect && exitEffect !== 'none' ? `quiz-exit-${exitEffect}` : ''}`}
-        style={reel ? undefined : { borderColor: C.rule, scrollMarginTop: '96px' }}
+        className={`relative ${layoutClass} ${settled ? 'quiz-card-settled' : ''} ${arriving ? 'quiz-arrive' : ''} ${outClass}`}
+        style={reel ? undefined : { borderColor: C.rule }}
       >
-        {exitEffect && transitioningQuestion?.questionId === question.id && transitioningQuestion.fragments?.length > 0 && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 overflow-visible">
-            {transitioningQuestion.fragments.map((fragment) => (
-              <span key={fragment.id} className="quiz-transition-fragment" style={{ left: '50%', top: '50%', width: fragment.size, height: fragment.size, background: fragment.color, borderRadius: fragment.shape === 'circle' ? '50%' : '2px', clipPath: fragment.shape === 'shard' ? 'polygon(50% 0,100% 100%,0 82%)' : undefined, '--dx': fragment.x, '--dy': fragment.y, '--turn': fragment.rotate, '--delay': fragment.delay }} />
-            ))}
-          </div>
-        )}
         {reel ? (
           <div ref={reelsQuestionBodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-3 sm:px-6 sm:pb-5" style={{ touchAction: 'pan-y', paddingTop: controlsVisible ? `calc(env(safe-area-inset-top) + ${showAdaptiveFeedback ? 150 : 112}px)` : 'calc(env(safe-area-inset-top) + 56px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
             {renderQuestionContent(question, index, answer, showResult)}
           </div>
         ) : (
-          <div className={question.type === 'matching' ? "w-full px-0" : "mx-auto max-w-3xl px-2 sm:px-3"}>
+          <div className={question.type === 'matching' ? 'w-full px-0' : 'mx-auto max-w-3xl px-2 sm:px-3'}>
             {renderQuestionContent(question, index, answer, showResult)}
           </div>
         )}
@@ -961,20 +846,19 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
             </div>}
           </div>
         ) : (
-          <div className="space-y-2" role="group" aria-label="Javob variantlari">
+          <div className="space-y-2.5" role="group" aria-label="Javob variantlari">
             {question.options.map((option, optionIndex) => {
               const selected = answer === optionIndex;
-              const correct = showResult && optionIndex === question.correct;
-              const wrong = showResult && selected && optionIndex !== question.correct;
-              const optionAnimation = correct ? playerPrefs.correctAnimation : wrong ? playerPrefs.wrongAnimation : 'none';
-              const optionEffectClass = showResult && optionAnimation !== 'none' ? `quiz-result-${optionAnimation}` : '';
-              const background = correct ? C.successTint : wrong ? C.dangerTint : selected ? C.selectedTint : C.surface;
-              const border = correct ? C.accent : wrong ? C.red : selected ? C.gold : C.rule;
-              return <button key={optionIndex} type="button" onClick={() => select(question.id, optionIndex)} disabled={showResult} aria-pressed={selected} className={`flex min-h-12 w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 disabled:cursor-default ${optionEffectClass}`} style={{ ...fontBody, color: C.ink, background, borderColor: border, outlineColor: C.gold, fontSize: `${Math.round(16 * fontScale)}px` }}>
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold" style={{ ...fontMono, color: selected || correct || wrong ? C.cover : C.inkSoft, background: C.paper }}>{String.fromCharCode(65 + optionIndex)}</span>
-                {question.pdfSourceImageOnly ? null : <span className="min-w-0 flex-1 pt-0.5">{question.optionsAreMath ? <Suspense fallback={<span>{option}</span>}><MathInput value={option} readOnly compact scale={fontScale} /></Suspense> : option}</span>}
-                {correct && <Check size={18} className="mt-1 shrink-0" style={{ color: C.accent }} />}{wrong && <X size={18} className="mt-1 shrink-0" style={{ color: C.red }} />}
-              </button>;
+              const isRight = optionIndex === question.correct;
+              let state = 'idle';
+              if (showResult) state = selected ? (isRight ? 'correct' : 'wrong') : isRight ? 'missed' : 'dim';
+              else if (selected) state = 'selected';
+              const anim = state === 'correct' ? playerPrefs.correctAnimation : state === 'wrong' ? playerPrefs.wrongAnimation : 'none';
+              return (
+                <QuizOption key={optionIndex} letter={String.fromCharCode(65 + optionIndex)} state={state} anim={anim} pal={quizPal} fontSize={Math.round(16 * fontScale)} disabled={showResult} onClick={(event) => select(question.id, optionIndex, event.currentTarget)}>
+                  {question.pdfSourceImageOnly ? null : (question.optionsAreMath ? <Suspense fallback={<span>{option}</span>}><MathInput value={option} readOnly compact scale={fontScale} /></Suspense> : option)}
+                </QuizOption>
+              );
             })}
           </div>
         )}
@@ -982,63 +866,46 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
     );
   }
 
+  const toastPalette = { card: theme === 'dark' ? 'rgba(27,35,56,.96)' : 'rgba(255,255,255,.97)', ink: C.ink, soft: C.inkSoft, line: C.rule, okLine: theme === 'dark' ? 'rgba(76,195,138,.5)' : 'rgba(31,157,99,.4)' };
+  const dockBackground = theme === 'dark' ? 'rgba(27,35,56,.92)' : 'rgba(255,255,255,.93)';
+  const iconButtonClass = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border active:scale-95';
+  const iconButtonStyle = { color: C.ink, background: C.surface, borderColor: C.rule, transition: 'transform .1s', WebkitTapHighlightColor: 'transparent' };
+  const cancelPendingAdvance = () => { clearTimeout(autoScrollTimerRef.current); clearTimeout(autoExitTimerRef.current); autoAdvanceQuestionRef.current = null; setTransitioningQuestion(null); setAutoAdvanceNotice(''); };
+
   return (
-    <div className="fixed inset-0 z-[80] flex h-[100dvh] w-full flex-col overflow-hidden" style={{ background: viewMode === 'reels' ? '#000' : C.paper, color: C.ink, paddingTop: viewMode === 'reels' ? 0 : 'env(safe-area-inset-top)', paddingBottom: viewMode === 'reels' ? 0 : 'env(safe-area-inset-bottom)' }}>
-      <style>{`
+    <div className="quiz-fx-root fixed inset-0 z-[80] flex h-[100dvh] w-full flex-col overflow-hidden" data-theme={theme} data-motion={motionLevel} style={{ background: viewMode === 'reels' ? '#000' : C.paper, color: C.ink, paddingTop: viewMode === 'reels' ? 0 : 'env(safe-area-inset-top)', paddingBottom: viewMode === 'reels' ? 0 : 'env(safe-area-inset-bottom)' }}>
+      <style>{QUIZ_FX_CSS + `
 @keyframes quiz-reel-enter{from{opacity:.55;transform:translate3d(0,14px,0) scale(.99)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 @keyframes quiz-feedback-enter{from{opacity:0;transform:translate3d(0,-3px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
-@keyframes quiz-result-pop{0%{transform:scale(1)}45%{transform:scale(1.018)}100%{transform:scale(1)}}
-@keyframes quiz-result-glow{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(52,160,104,0)}45%{transform:scale(1.015);box-shadow:0 0 0 3px rgba(52,160,104,.22)}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(52,160,104,0)}}
-@keyframes quiz-result-slide{0%{transform:translate3d(7px,0,0);opacity:.82}65%{transform:translate3d(-2px,0,0)}100%{transform:translate3d(0,0,0);opacity:1}}
-@keyframes quiz-result-shake{0%,100%{transform:translate3d(0,0,0)}25%{transform:translate3d(-3px,0,0)}50%{transform:translate3d(3px,0,0)}75%{transform:translate3d(-1px,0,0)}}
-@keyframes quiz-result-nudge{0%,100%{transform:translate3d(0,0,0)}45%{transform:translate3d(0,-2px,0)}75%{transform:translate3d(0,1px,0)}}
-@keyframes quiz-result-flash{0%,100%{background-color:inherit}35%{background-color:rgba(205,66,55,.1)}}
-@keyframes quiz-celebrate-burst{0%{opacity:0;transform:translate(-50%,-50%) scale(.5) rotate(0)}18%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.82) rotate(var(--turn))}}
-@keyframes quiz-transition-shard{0%{opacity:0;transform:translate(-50%,-50%) scale(.75) rotate(0)}14%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.35) rotate(var(--turn))}}
-@keyframes quiz-exit-shatter{to{opacity:0;transform:translate3d(0,-10px,0) scale(.96) rotate(-.6deg)}}
-@keyframes quiz-exit-dissolve{to{opacity:0;transform:translate3d(0,7px,0) scale(.97)}}
-@keyframes quiz-exit-fly{to{opacity:0;transform:translate3d(0,-72vh,0) rotate(-4deg) scale(.9)}}
-@keyframes quiz-exit-fade{to{opacity:0;transform:translate3d(0,-8px,0) scale(.97)}}
-@keyframes quiz-exit-slide{to{opacity:0;transform:translate3d(-110vw,0,0) rotate(-2deg) scale(.94)}}
 .quiz-reel-enter{animation:quiz-reel-enter 220ms cubic-bezier(.2,.7,.2,1);backface-visibility:hidden}
 .quiz-feedback-enter{animation:quiz-feedback-enter 160ms ease-out}
-.quiz-result-pop{animation:quiz-result-pop 300ms cubic-bezier(.2,.7,.2,1)}
-.quiz-result-glow{animation:quiz-result-glow 440ms ease-out}
-.quiz-result-slide{animation:quiz-result-slide 280ms cubic-bezier(.2,.7,.2,1)}
-.quiz-result-shake{animation:quiz-result-shake 260ms ease-in-out}
-.quiz-result-nudge{animation:quiz-result-nudge 240ms ease-out}
-.quiz-result-flash{animation:quiz-result-flash 360ms ease-out}
-.quiz-result-slide{border-left:3px solid #37875b}
-.quiz-celebration-particle{position:absolute;left:50%;top:44%;opacity:0;animation:quiz-celebrate-burst var(--duration) cubic-bezier(.16,.72,.25,1) var(--delay) forwards}
-.quiz-transition-fragment{position:absolute;left:50%;top:50%;opacity:0;animation:quiz-transition-shard 420ms cubic-bezier(.16,.72,.25,1) var(--delay) forwards}
-.quiz-exit-shatter{animation:quiz-exit-shatter 420ms ease-in forwards;pointer-events:none;will-change:transform,opacity;backface-visibility:hidden}
-.quiz-exit-dissolve{animation:quiz-exit-dissolve 420ms ease-in forwards;pointer-events:none;will-change:transform,opacity;backface-visibility:hidden}
-.quiz-exit-fly{animation:quiz-exit-fly 420ms cubic-bezier(.4,0,.8,.4) forwards;pointer-events:none;will-change:transform,opacity;backface-visibility:hidden}
-.quiz-exit-fade{animation:quiz-exit-fade 240ms ease-out forwards;pointer-events:none;will-change:transform,opacity;backface-visibility:hidden}
-.quiz-exit-slide{animation:quiz-exit-slide 420ms ease-in forwards;pointer-events:none;will-change:transform,opacity;backface-visibility:hidden}
-.quiz-control-panel{transition:transform 320ms cubic-bezier(.2,.7,.2,1),opacity 220ms ease}
-.quiz-control-panel[data-hidden="true"]{transform:translateY(-110%);opacity:0;pointer-events:none}
-@media(prefers-reduced-motion:reduce){.quiz-reel-enter,.quiz-feedback-enter,.quiz-result-pop,.quiz-result-glow,.quiz-result-slide,.quiz-result-shake,.quiz-result-nudge,.quiz-result-flash,.quiz-celebration-particle,.quiz-transition-fragment,.quiz-exit-shatter,.quiz-exit-dissolve,.quiz-exit-fly,.quiz-exit-fade,.quiz-exit-slide,.quiz-control-panel{animation:none;transition:none;will-change:auto}}
 `}</style>
-      {celebrationParticles && <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[100] overflow-hidden">{celebrationParticles.map((particle) => <span key={particle.id} className="quiz-celebration-particle" style={{ '--dx': particle.x, '--dy': particle.y, '--turn': particle.rotate, '--delay': particle.delay, '--duration': particle.duration, fontSize: particle.size, filter: 'none' }}>{particle.symbol}</span>)}</div>}
-      <div className={`quiz-control-panel absolute inset-x-0 top-0 z-30 border-b px-5 pb-2 pt-2 sm:px-6 ${viewMode === 'reels' ? 'hidden' : ''}`} data-hidden={!controlsVisible} aria-hidden={!controlsVisible} style={{ background: C.paper, borderColor: C.rule, paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={requestLeave} aria-label="Testdan chiqish amallari" title="Ortga" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: C.ink, background: C.surface, border: `1px solid ${C.rule}` }}><ArrowLeft size={19} /></button>
-          <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold" style={{ ...fontBody, color: C.ink }}>{test.title}</div><div className="flex items-center gap-1 text-xs" style={{ ...fontMono, color: C.inkSoft }}><Clock3 size={12} />{formatDuration(seconds)}</div></div>
-          <button type="button" onClick={() => { clearTimeout(autoScrollTimerRef.current); clearTimeout(autoExitTimerRef.current); autoAdvanceQuestionRef.current = null; setTransitioningQuestion(null); setAutoAdvanceNotice(''); setQuestionMapOpen(true); }} aria-label="Savollar ro‘yxati" title="Savollar ro‘yxati" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: C.cover, background: C.successTint, border: `1px solid ${C.rule}` }}><ListChecks size={18} /></button>
-          {test.description && <button type="button" onClick={() => setQuestionInfoOpen(true)} aria-label="Test ma’lumotini ko‘rish" title="Test haqida" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: C.cover, background: C.goldSoft, border: `1px solid ${C.rule}` }}><Eye size={18} /></button>}
-          <button type="button" onClick={() => { clearTimeout(autoScrollTimerRef.current); clearTimeout(autoExitTimerRef.current); autoAdvanceQuestionRef.current = null; setTransitioningQuestion(null); setAutoAdvanceNotice(''); setPlayerSettingsOpen(true); }} aria-label="Test sozlamalari" title="Test sozlamalari" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: C.ink, background: C.surface, border: `1px solid ${C.rule}` }}><Settings size={18} /></button>
-          <button type="button" onClick={() => submit(answersRef.current)} aria-label="Testni yakunlash" className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-sm font-semibold" style={{ ...fontBody, color: C.white, background: C.cover }}><CheckCircle2 size={16} /><span className="hidden sm:inline">Yakunlash</span></button>
-          <button type="button" onClick={() => setControlsVisible(false)} aria-label="Yuqori boshqaruvni yashirish" title="Boshqaruvni yig‘ish" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: C.ink, background: C.surface, border: `1px solid ${C.rule}` }}><PanelTopClose size={18} /></button>
+      <FxCanvas ref={fxRef} level={motionLevel} />
+      {viewMode === 'list' && <StreakToast key={feedbackToast?.key} data={feedbackToast} bottom={controlsVisible ? 'calc(env(safe-area-inset-bottom) + 88px)' : 'calc(env(safe-area-inset-bottom) + 20px)'} palette={toastPalette} />}
+      <div ref={controlsRef} className={`quiz-control-panel absolute inset-x-0 top-0 z-30 border-b px-3 pb-2.5 sm:px-5 ${viewMode === 'reels' ? 'hidden' : ''}`} data-hidden={!controlsVisible} aria-hidden={!controlsVisible} style={{ background: C.paper, borderColor: C.rule, paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}>
+        <div className="flex items-center gap-2.5">
+          <button type="button" onClick={requestLeave} aria-label="Testdan chiqish amallari" title="Ortga" className={iconButtonClass} style={iconButtonStyle}><ArrowLeft size={20} /></button>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[14.5px] font-bold leading-tight" style={{ ...fontBody, color: C.ink }}>{test.title}</div>
+            <div className="mt-0.5 flex items-center gap-2 text-[12px]" style={{ ...fontMono, color: C.inkSoft }}><span className="inline-flex items-center gap-1"><Clock3 size={12} />{formatDuration(seconds)}</span>{playerPrefs.adaptiveFeedback && playerPrefs.immediate && <StreakChip streak={streak} />}</div>
+          </div>
+          <button type="button" onClick={() => { cancelPendingAdvance(); setPlayerSettingsOpen(true); }} aria-label="Test sozlamalari" title="Sozlamalar" className={iconButtonClass} style={iconButtonStyle}><Settings size={20} /></button>
+          <button type="button" onClick={() => setControlsVisible(false)} aria-label="Yuqori boshqaruvni yashirish" title="Boshqaruvni yig‘ish" className={iconButtonClass} style={iconButtonStyle}><PanelTopClose size={20} /></button>
         </div>
-        <div className="mt-2 flex items-center justify-between gap-3 text-xs" style={{ ...fontBody, color: C.inkSoft }}><span>Savol {Math.min(currentQuestionIndex + 1, Math.max(questions.length, 1))} / {questions.length}</span><span>{answeredCount} / {totalCount} javob</span></div>
-        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full" style={{ background: C.rule }} role="progressbar" aria-label="Test bajarilishi" aria-valuemin={0} aria-valuemax={totalCount} aria-valuenow={answeredCount}><div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${totalCount ? Math.min(100, answeredCount / totalCount * 100) : 0}%`, background: C.accent }} /></div>
-        {showAdaptiveFeedback && controlsVisible && <div key={`${currentQuestionIndex}-${autoAdvanceNotice}`} role="status" aria-live="polite" className="quiz-feedback-enter mt-2 flex min-h-8 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs" style={{ ...fontBody, color: C.ink, background: answerNoticeTone === 'correct' ? C.successTint : C.dangerTint, border: `1px solid ${answerNoticeTone === 'correct' ? C.accent : C.red}` }}>
-          {answerNoticeTone === 'correct' ? <CheckCircle2 size={14} className="shrink-0" style={{ color: C.accent }} /> : <X size={14} className="shrink-0" style={{ color: C.red }} />}
-          <span className="min-w-0 flex-1">{autoAdvanceNotice}</span>
-          {playerPrefs.autoScroll && <button type="button" onClick={() => { clearTimeout(autoScrollTimerRef.current); clearTimeout(autoExitTimerRef.current); autoAdvanceQuestionRef.current = null; setTransitioningQuestion(null); setAutoAdvanceNotice(''); }} className="shrink-0 rounded-md px-2 py-1 font-semibold" style={{ color: C.cover, background: C.goldSoft }}>Bekor</button>}
-        </div>}
+        <div className="mt-2 flex items-center justify-between gap-3 text-[12px]" style={{ ...fontBody, color: C.inkSoft }}><span>Savol <b style={{ color: C.ink }}>{Math.min(currentQuestionIndex + 1, Math.max(questions.length, 1))}</b> / {questions.length}</span><span><b style={{ color: C.ink }}>{answeredCount}</b> / {totalCount} javob</span></div>
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full" style={{ background: C.rule }} role="progressbar" aria-label="Test bajarilishi" aria-valuemin={0} aria-valuemax={totalCount} aria-valuenow={answeredCount}><div className="h-full rounded-full" style={{ width: `${totalCount ? Math.min(100, answeredCount / totalCount * 100) : 0}%`, background: `linear-gradient(90deg, ${C.cover}, #4F6BFF)`, transition: 'width .45s cubic-bezier(.2,.8,.2,1)' }} /></div>
       </div>
+
+      {viewMode !== 'reels' && <div className="quiz-dock pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 sm:px-5" data-hidden={!controlsVisible} aria-hidden={!controlsVisible} style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}>
+        <div className="pointer-events-auto mx-auto flex max-w-xl items-center gap-2 rounded-[24px] border p-2" style={{ background: dockBackground, borderColor: C.rule, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', boxShadow: '0 14px 34px -12px rgba(15,20,36,.38)' }}>
+          {test.description && <button type="button" onClick={() => setQuestionInfoOpen(true)} aria-label="Test ma’lumotini ko‘rish" title="Test haqida" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl active:scale-95" style={{ color: C.cover, background: C.paper, transition: 'transform .1s' }}><Eye size={20} /></button>}
+          <button type="button" onClick={() => { cancelPendingAdvance(); setQuestionMapOpen(true); }} aria-label="Savollar ro‘yxati" title="Savollar" className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-3 text-left active:scale-[.98]" style={{ color: C.ink, background: C.paper, transition: 'transform .1s' }}>
+            <ListChecks size={20} style={{ color: C.cover }} />
+            <span className="min-w-0 leading-tight"><span className="block text-[13px] font-bold" style={fontBody}>Savollar</span><span className="block text-[11px] tabular-nums" style={{ ...fontMono, color: C.inkSoft }}>{Math.min(currentQuestionIndex + 1, Math.max(questions.length, 1))} / {questions.length}</span></span>
+          </button>
+          <button type="button" onClick={() => submit(answersRef.current)} aria-label="Testni yakunlash" className="flex h-12 shrink-0 items-center gap-2 rounded-2xl px-4 text-[14px] font-bold text-white active:scale-95" style={{ ...fontBody, background: C.cover, transition: 'transform .1s' }}><CheckCircle2 size={18} />Yakunlash</button>
+        </div>
+      </div>}
 
       {questions.length ? viewMode === 'reels' ? (
         <Suspense fallback={<div className="relative min-h-0 w-full flex-1" style={{ background: '#0b0b12' }} aria-busy="true" />}>
@@ -1069,9 +936,14 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
           </div>
         </Suspense>
       ) : (
-        <div ref={listContainerRef} onScroll={handleListScroll} className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6" style={{ paddingTop: controlsVisible ? `calc(env(safe-area-inset-top) + ${showAdaptiveFeedback ? 162 : 124}px)` : 'calc(env(safe-area-inset-top) + 58px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }} aria-label="Savollar ro‘yxati">
+        <div ref={listContainerRef} onScroll={handleListScroll} onTouchStart={cancelListScroll} onWheel={cancelListScroll} onPointerDown={cancelListScroll} className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6" style={{ paddingTop: controlsVisible ? `calc(${headerH}px - env(safe-area-inset-top) + 10px)` : '58px', paddingBottom: controlsVisible ? 'calc(env(safe-area-inset-bottom) + 96px)' : 'calc(env(safe-area-inset-bottom) + 24px)', transition: 'padding-top .3s cubic-bezier(.2,.7,.2,1)' }} aria-label="Savollar ro‘yxati">
           {questions.slice(0, visibleListCount).map((question, index) => renderQuestionCard(question, index))}
           {visibleListCount < questions.length && <div className="py-4 text-center text-xs" style={{ ...fontBody, color: C.inkSoft }}>Pastga suring — keyingi savollar yuklanadi…</div>}
+          {visibleListCount >= questions.length && <div className="mx-auto max-w-3xl px-2 pb-6 pt-8 text-center">
+            <p className="mb-3 text-[13px]" style={{ ...fontBody, color: C.inkSoft }}>{answeredCount >= totalCount ? 'Barcha savollarga javob berdingiz.' : `${totalCount - answeredCount} ta savol javobsiz qoldi.`}</p>
+            <button type="button" onClick={() => submit(answersRef.current)} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-6 text-[15px] font-bold text-white active:scale-[.98]" style={{ ...fontBody, background: C.cover, transition: 'transform .1s' }}><CheckCircle2 size={19} />Testni yakunlash</button>
+          </div>}
+          {visibleListCount >= questions.length && <div aria-hidden="true" style={{ height: '46dvh' }} />}
         </div>
       ) : <div className="my-8 rounded-2xl border p-5 text-center" style={{ ...fontBody, color: C.inkSoft, background: C.surface, borderColor: C.rule }}>Bu testda ishlash uchun savollar topilmadi.</div>}
 
@@ -1080,8 +952,8 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
         <button type="button" onClick={() => setControlsVisible(true)} aria-label="Yuqori boshqaruvni ko‘rsatish" title="Boshqaruvni ko‘rsatish" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border shadow-md backdrop-blur" style={{ color: C.ink, background: C.surface, borderColor: C.rule }}><PanelTopOpen size={18} /></button>
       </div>}
 
-      {questionMapOpen && <div className="fixed inset-0 z-[105] flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setQuestionMapOpen(false); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="question-map-title" className="w-full max-w-xl rounded-t-2xl p-4 shadow-2xl sm:rounded-2xl" style={{ background: C.paper, border: `1px solid ${C.rule}` }}>
+      {questionMapOpen && <div className="quiz-fade-in fixed inset-0 z-[105] flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setQuestionMapOpen(false); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="question-map-title" className="quiz-sheet-in w-full max-w-xl rounded-t-[28px] p-4 shadow-2xl sm:rounded-[28px]" style={{ background: C.paper, border: `1px solid ${C.rule}`, paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
           <div className="mb-3 flex items-center justify-between gap-3">
             <div><h3 id="question-map-title" className="text-lg font-semibold" style={{ ...fontDisplay, color: C.ink }}>Savollar</h3><p className="text-xs" style={{ ...fontBody, color: C.inkSoft }}>{answeredCount}/{totalCount} javob belgilangan</p></div>
             <button type="button" onClick={() => setQuestionMapOpen(false)} aria-label="Yopish" className="flex h-9 w-9 items-center justify-center rounded-full" style={{ color: C.ink, background: C.surface }}><X size={18} /></button>
@@ -1093,43 +965,33 @@ export function QuizPlayer({ test, config, onExit, onRestart, onRetry, onNextTes
               const complete = units >= unitTotal;
               const partial = units > 0 && !complete;
               const current = index === currentQuestionIndex;
-              return <button key={question.id} type="button" onClick={() => goToQuestion(index)} aria-label={`Savol ${index + 1}${complete ? ', javob berilgan' : partial ? ', qisman javob berilgan' : ', javobsiz'}`} className="relative flex h-11 items-center justify-center rounded-xl border text-sm font-semibold" style={{ ...fontMono, color: current ? C.coverDeep : complete ? C.accent : C.ink, background: current ? C.goldSoft : complete ? C.successTint : C.surface, borderColor: current ? C.gold : partial ? C.gold : C.rule }}>
+              const judged = complete && playerPrefs.immediate && question.type !== 'open';
+              const right = judged && isQuestionCorrect(question, answers[question.id]);
+              const wrongOne = judged && !right;
+              return <button key={question.id} type="button" onClick={() => goToQuestion(index)} aria-label={`Savol ${index + 1}${complete ? (judged ? (right ? ', to‘g‘ri' : ', xato') : ', javob berilgan') : partial ? ', qisman javob berilgan' : ', javobsiz'}`} className="relative flex h-12 items-center justify-center rounded-xl border-[1.5px] text-sm font-bold active:scale-95" style={{ ...fontMono, color: right ? 'var(--fx-ok)' : wrongOne ? 'var(--fx-bad)' : current ? C.coverDeep : complete ? C.accent : C.ink, background: right ? 'var(--fx-ok-bg)' : wrongOne ? 'var(--fx-bad-bg)' : current ? C.goldSoft : complete ? C.successTint : C.surface, borderColor: current ? C.cover : right ? 'var(--fx-ok)' : wrongOne ? 'var(--fx-bad)' : partial ? C.gold : C.rule, transition: 'transform .1s' }}>
                 {index + 1}{partial && <span className="absolute bottom-1 h-1 w-1 rounded-full" style={{ background: C.gold }} />}
               </button>;
             })}
           </div>
-          <div className="mt-3 flex items-center gap-4 text-xs" style={{ ...fontBody, color: C.inkSoft }}><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: C.successTint, border: `1px solid ${C.rule}` }} />Javob bor</span><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: C.goldSoft }} />Hozirgi</span></div>
+          <div className="mt-3 flex items-center gap-4 text-xs" style={{ ...fontBody, color: C.inkSoft }}><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--fx-ok-bg)', border: '1px solid var(--fx-ok)' }} />To‘g‘ri</span><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--fx-bad-bg)', border: '1px solid var(--fx-bad)' }} />Xato</span><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: C.goldSoft }} />Hozirgi</span></div>
         </section>
       </div>}
 
-      {playerSettingsOpen && <div className="fixed inset-0 z-[105] flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPlayerSettingsOpen(false); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="quiz-settings-title" className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl p-4 shadow-2xl sm:rounded-2xl sm:p-5" style={{ background: C.paper, border: `1px solid ${C.rule}` }}>
-          <div className="mb-4 flex items-center justify-between gap-3"><div><h3 id="quiz-settings-title" className="text-lg font-semibold" style={{ ...fontDisplay, color: C.ink }}>Test sozlamalari</h3><p className="text-xs" style={{ ...fontBody, color: C.inkSoft }}>O‘qish va ishlash uslubini hozir o‘zgartiring.</p></div><button type="button" onClick={() => setPlayerSettingsOpen(false)} aria-label="Yopish" className="flex h-9 w-9 items-center justify-center rounded-full" style={{ color: C.ink, background: C.surface }}><X size={18} /></button></div>
-          <div className="space-y-2">
-            <div className="rounded-xl border p-3" style={{ background: C.surface, borderColor: C.rule }}>
-              <div className="mb-2 text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Ishlash uslubi</div>
-              <div className="grid grid-cols-2 gap-2">
-                {[{ id: 'reels', title: 'Reels', detail: 'Vertikal surish' }, { id: 'list', title: 'Ro‘yxat', detail: 'Barcha savollar' }].map((option) => {
-                  const active = viewMode === option.id;
-                  return <button key={option.id} type="button" aria-pressed={active} onClick={() => updatePlayerPrefs({ viewMode: option.id })} className="rounded-lg border px-3 py-2 text-left" style={{ ...fontBody, color: C.ink, background: active ? C.goldSoft : C.paper, borderColor: active ? C.gold : C.rule }}><span className="block text-sm font-semibold">{option.title}</span><span className="text-[11px]" style={{ color: C.inkSoft }}>{option.detail}</span></button>;
-                })}
-              </div>
+      {playerSettingsOpen && <div className="quiz-fade-in fixed inset-0 z-[105] flex items-end justify-center bg-black/50 sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPlayerSettingsOpen(false); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="quiz-settings-title" className="quiz-sheet-in flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] shadow-2xl sm:rounded-[28px]" style={{ background: C.paper, border: `1px solid ${C.rule}` }}>
+          <div className="px-4 pb-3 pt-2.5">
+            <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full" style={{ background: C.rule }} />
+            <div className="flex items-center justify-between gap-3">
+              <div><h3 id="quiz-settings-title" className="text-[19px] font-bold" style={{ ...fontBody, color: C.ink }}>Sozlamalar</h3><p className="text-[12px]" style={{ ...fontBody, color: C.inkSoft }}>O‘zgarishlar darhol qo‘llanadi va saqlanadi.</p></div>
+              <button type="button" onClick={() => setPlayerSettingsOpen(false)} aria-label="Yopish" className="grid h-10 w-10 place-items-center rounded-full active:scale-95" style={{ color: C.ink, background: C.surface, border: `1px solid ${C.rule}` }}><X size={18} /></button>
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-xl border p-3" style={{ background: C.surface, borderColor: C.rule }}><div className="flex items-center gap-2 text-sm font-medium" style={{ ...fontBody, color: C.ink }}>{theme === 'dark' ? <Moon size={17} /> : <Sun size={17} />}{theme === 'dark' ? 'Tungi rejim' : 'Kunduzgi rejim'}</div><button type="button" onClick={toggleTheme} aria-label="Rang rejimini almashtirish" className="rounded-lg px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.cover, background: C.goldSoft }}>Almashtirish</button></div>
-            <div className="flex items-center justify-between gap-3 rounded-xl border p-3" style={{ background: C.surface, borderColor: C.rule }}><div className="flex items-center gap-2 text-sm font-medium" style={{ ...fontBody, color: C.ink }}><Type size={17} />Matn kattaligi</div><div className="flex items-center gap-1"><button type="button" onClick={() => setQuizFontScale(fontScale - 0.05)} aria-label="Matnni kichraytirish" className="h-9 w-9 rounded-lg border text-lg" style={{ color: C.ink, borderColor: C.rule }}>−</button><span className="min-w-12 text-center text-xs" style={{ ...fontMono, color: C.ink }}>{Math.round(fontScale * 100)}%</span><button type="button" onClick={() => setQuizFontScale(fontScale + 0.05)} aria-label="Matnni kattalashtirish" className="h-9 w-9 rounded-lg border text-lg" style={{ color: C.ink, borderColor: C.rule }}>+</button></div></div>
-            <button type="button" role="switch" aria-checked={!!playerPrefs.immediate} onClick={() => updatePlayerPrefs({ immediate: !playerPrefs.immediate })} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left" style={{ background: C.surface, borderColor: C.rule }}><span><span className="block text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Javobni darhol ko‘rsatish</span><span className="mt-0.5 block text-xs" style={{ ...fontBody, color: C.inkSoft }}>Xatoni shu savolning o‘zida ko‘rib tahlil qilasiz.</span></span><span className="h-6 w-11 rounded-full p-1" style={{ background: playerPrefs.immediate ? C.accent : C.rule }}><i className="block h-4 w-4 rounded-full transition-transform" style={{ background: C.white, transform: playerPrefs.immediate ? 'translateX(20px)' : 'translateX(0)' }} /></span></button>
-            <button type="button" role="switch" aria-checked={!!playerPrefs.autoScroll} onClick={() => updatePlayerPrefs({ autoScroll: !playerPrefs.autoScroll })} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left" style={{ background: C.surface, borderColor: C.rule }}><span><span className="block text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Javobdan keyin avtomatik o‘tish</span><span className="mt-0.5 block text-xs" style={{ ...fontBody, color: C.inkSoft }}>Javobni ko‘rishga vaqt beradi; xato bo‘lsa ham o‘tadi.</span></span><span className="h-6 w-11 shrink-0 rounded-full p-1" style={{ background: playerPrefs.autoScroll ? C.accent : C.rule }}><i className="block h-4 w-4 rounded-full transition-transform" style={{ background: C.white, transform: playerPrefs.autoScroll ? 'translateX(20px)' : 'translateX(0)' }} /></span></button>
-            <button type="button" role="switch" aria-checked={!!playerPrefs.adaptiveFeedback} onClick={() => updatePlayerPrefs({ adaptiveFeedback: !playerPrefs.adaptiveFeedback })} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left" style={{ background: C.surface, borderColor: C.rule }}><span><span className="block text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Javobga mos qisqa fikrlar</span><span className="mt-0.5 block text-xs" style={{ ...fontBody, color: C.inkSoft }}>Xato va to‘g‘ri javobga qarab izoh. Odatiy holatda o‘chiq.</span></span><span className="h-6 w-11 shrink-0 rounded-full p-1" style={{ background: playerPrefs.adaptiveFeedback ? C.accent : C.rule }}><i className="block h-4 w-4 rounded-full transition-transform" style={{ background: C.white, transform: playerPrefs.adaptiveFeedback ? 'translateX(20px)' : 'translateX(0)' }} /></span></button>
-            {playerPrefs.autoScroll && <section className="rounded-xl border p-3" style={{ background: C.surface, borderColor: C.rule }} aria-label="Avtomatik o‘tish vaqti"><div className="mb-2 text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Keyingisiga o‘tish vaqti</div><div className="grid grid-cols-2 gap-2">{[['To‘g‘ri javob', 'autoAdvanceCorrectSeconds', 2], ['Xato javob', 'autoAdvanceWrongSeconds', 3]].map(([label, key, fallback]) => <label key={key} className="min-w-0 text-xs" style={{ ...fontBody, color: C.inkSoft }}>{label}<select value={normalizedDelay(playerPrefs[key], fallback)} onChange={(event) => updatePlayerPrefs({ [key]: Number(event.target.value) })} className="mt-1 w-full rounded-lg border px-2 py-2 text-sm" style={{ ...fontMono, color: C.ink, background: C.paper, borderColor: C.rule }} aria-label={`${label}dan keyin kutish`}>{AUTO_ADVANCE_DELAYS.map((delay) => <option key={delay} value={delay}>{delay} soniya</option>)}</select></label>)}</div></section>}
-            {viewMode === 'reels' && <section className="rounded-xl border p-3" style={{ background: C.surface, borderColor: C.rule }} aria-label="Reels sozlamalari">
-              <div className="mb-2 text-sm font-medium" style={{ ...fontBody, color: C.ink }}>Reels sozlamalari</div>
-              <div className="grid grid-cols-2 gap-2">
-                {[["photo", "Rasmli fon"], ["gradient", "Rangli fon"]].map(([id, label]) => <button key={id} type="button" aria-pressed={reelsPrefs.bg === id} onClick={() => updateReelsPrefs({ bg: id })} className="rounded-lg border px-3 py-2 text-xs font-semibold" style={{ ...fontBody, color: C.ink, background: reelsPrefs.bg === id ? C.goldSoft : C.paper, borderColor: reelsPrefs.bg === id ? C.gold : C.rule }}>{label}</button>)}
-              </div>
-            </section>}
-            <QuizAnimationSettings open={playerAnimationsOpen} onToggle={() => setPlayerAnimationsOpen((open) => !open)} prefs={playerPrefs} onChange={updatePlayerPrefs} />
           </div>
-          <button type="button" onClick={() => { setPlayerSettingsOpen(false); setReconfigureDialog(true); }} className="mt-4 w-full rounded-xl border px-3 py-3 text-sm font-semibold" style={{ ...fontBody, color: C.ink, background: C.paperSoft, borderColor: C.rule }}>Savollar soni va tartibini o‘zgartirish…</button>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+            <QuizSettingsPanel values={playerPrefs} onChange={updatePlayerPrefs} theme={theme} onToggleTheme={toggleTheme} onFontScale={setQuizFontScale} reelsBg={reelsPrefs.bg} onReelsBg={(bg) => updateReelsPrefs({ bg })} />
+          </div>
+          <div className="border-t px-4 pb-4 pt-3" style={{ borderColor: C.rule, paddingBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}>
+            <button type="button" onClick={() => { setPlayerSettingsOpen(false); setReconfigureDialog(true); }} className="min-h-12 w-full rounded-2xl border px-3 text-[13.5px] font-semibold active:scale-[.99]" style={{ ...fontBody, color: C.ink, background: C.surface, borderColor: C.rule }}>Savollar soni va tartibini o‘zgartirish…</button>
+          </div>
         </section>
       </div>}
 
