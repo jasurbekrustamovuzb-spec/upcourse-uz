@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, Hash, Link2, Loader2, LockKeyhole, Megaphone, MessageCircle, Send, Share2, UserPlus, Users, X } from 'lucide-react';
 import { C, CollectibleThumb, EmptyState, PinnedAddButton, SectionLoading, fontBody, fontDisplay, fontMono, useAuthorBadge } from './App';
 import { signInWithGoogle, supabase } from './supabaseClient';
+import { Messages, Tools, Settings } from './ChatExtras';
 
 const CHAT_ACCENTS = {
   direct: '#447C8C',
@@ -44,7 +45,7 @@ function Dialog({ title, children, onClose, wide = false }) {
   );
 }
 
-export default function CommunityChatView({ session, isAdmin, onOpenProfile, directUserId, onDirectHandled, chatRequest, onChatHandled, shareResource, onShareHandled, onOpenResource, initialInviteToken }) {
+export default function CommunityChatView({ registerBackHandler, tests, loadTests, session, isAdmin, onOpenProfile, directUserId, onDirectHandled, chatRequest, onChatHandled, shareResource, onShareHandled, onOpenResource, initialInviteToken }) {
   const [chats, setChats] = useState([]);
   const [publicChats, setPublicChats] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -71,6 +72,9 @@ export default function CommunityChatView({ session, isAdmin, onOpenProfile, dir
   const [shareOpen, setShareOpen] = useState(false);
   const [invitePrompt, setInvitePrompt] = useState('');
   const [busy, setBusy] = useState(false);
+  const [replyTo, setReplyTo] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const bottomRef = useRef(null);
   const messageListRef = useRef(null);
   const readMessagesRef = useRef({ userId: null, byChat: new Map() });
@@ -80,6 +84,13 @@ export default function CommunityChatView({ session, isAdmin, onOpenProfile, dir
     setSelectedId(chatId);
     setMessages([]);
   }, []);
+
+  // Telefonda "ortga" tugmasi chatdan ro‘yxatga qaytaradi, bosh sahifaga emas.
+  useEffect(() => {
+    if (mobilePane !== 'chat' || window.innerWidth >= 768) return undefined;
+    return registerBackHandler?.(() => setMobilePane('list'));
+  }, [mobilePane, registerBackHandler]);
+  useEffect(() => { setReplyTo(null); setEditing(null); setSettingsOpen(false); setDraft(''); }, [selectedId]);
 
   const handledDirectRef = useRef('');
   const handledInviteRef = useRef('');
@@ -116,10 +127,10 @@ export default function CommunityChatView({ session, isAdmin, onOpenProfile, dir
     }
   }, [session?.user?.id, selectedId, setActiveChat]);
 
-  const loadMessages = useCallback(async (chatId) => {
+  const loadMessages = useCallback(async (chatId, silent = false) => {
     if (!session?.user?.id || !chatId || chatId !== selectedIdRef.current) return;
     const requestId = ++messageRequestRef.current;
-    setMessageLoading(true);
+    if (!silent) setMessageLoading(true);
     try {
       const { data, error: requestError } = await supabase.rpc('community_chat_history', { p_chat_id: chatId, p_limit: 100 });
       if (requestError) throw requestError;
@@ -173,9 +184,10 @@ export default function CommunityChatView({ session, isAdmin, onOpenProfile, dir
     void loadMessages(selectedId);
     const channel = supabase.channel('community-messages:' + selectedId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'community_messages', filter: 'chat_id=eq.' + selectedId }, () => {
-        void loadMessages(selectedId);
+        void loadMessages(selectedId, true);
         void loadChats();
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'community_chats', filter: 'id=eq.' + selectedId }, () => { void loadMessages(selectedId, true); })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [selectedId, session?.user?.id, loadMessages, loadChats]);
@@ -321,10 +333,17 @@ export default function CommunityChatView({ session, isAdmin, onOpenProfile, dir
   const sendMessage = async (event, resource = null) => {
     event?.preventDefault?.();
     if (!selectedChat || !canPost || sending) return;
-    const text = draft.trim();
+    const text = resource?.poll || (resource ? '' : draft.trim());
+    if (resource?.poll) resource = null;
     if (!text && !resource) return;
+    if (editing && !resource) {
+      const { error: editError } = await supabase.rpc('community_message_action', { p_id: editing.id, p_action: 'edit', p_value: text });
+      if (editError) setError('Xabar tahrirlanmadi.');
+      else { setEditing(null); setDraft(''); await loadMessages(selectedChat.id, true); }
+      return;
+    }
     setSending(true);
-    const { error: requestError } = await supabase.rpc('community_send_message', {
+    const { data: sentId, error: requestError } = await supabase.rpc('community_send_message', {
       p_chat_id: selectedChat.id,
       p_body: text,
       p_resource_kind: resource?.kind || null,
@@ -336,7 +355,8 @@ export default function CommunityChatView({ session, isAdmin, onOpenProfile, dir
     else {
       setDraft('');
       if (resource) onShareHandled?.();
-      await loadMessages(selectedChat.id);
+      if (replyTo && !requestError) { await supabase.rpc('community_message_action', { p_id: sentId, p_action: 'reply', p_value: replyTo.id }); setReplyTo(null); }
+      await loadMessages(selectedChat.id, true);
       await loadChats();
     }
     setSending(false);
@@ -477,38 +497,27 @@ export default function CommunityChatView({ session, isAdmin, onOpenProfile, dir
                   <p className="truncate text-[10px]" style={{ ...fontBody, color: C.inkSoft }}>{selectedChat.kind === 'news' ? 'Official UpCourse page' : (selectedChat.is_public ? 'Ommaviy' : 'Maxfiy') + ' · ' + (selectedChat.my_role === 'owner' ? 'egasi' : selectedChat.my_role === 'admin' ? 'admin' : 'a’zo')}</p>
                 </div>
               )}
-              {['group', 'channel'].includes(selectedChat.kind) && <button type="button" onClick={() => void loadMembers()} title="A’zolar va taklif" className="inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[10px]" style={{ ...fontBody, color: C.inkSoft, background: C.surface, borderColor: C.rule }}><Users size={13} /> A’zolar</button>}
+              {['group', 'channel'].includes(selectedChat.kind) && <button type="button" onClick={() => setSettingsOpen(true)} title="A’zolar va taklif" className="inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[10px]" style={{ ...fontBody, color: C.inkSoft, background: C.surface, borderColor: C.rule }}><Users size={13} /> A’zolar</button>}
               {canManage && <button type="button" onClick={() => void createInvite()} disabled={inviteBusy} title="Taklif havolasini nusxalash" className="grid h-8 w-8 place-items-center rounded-lg" style={{ color: C.accent }}><Link2 size={16} /></button>}
             </header>
 
             {invitePrompt && <button type="button" onClick={() => setInvitePrompt('')} className="mx-3 mt-2 break-all rounded-lg p-2 text-left text-[10px]" style={{ ...fontBody, color: C.accent, background: C.paperSoft }}>{invitePrompt}</button>}
 
-            <div ref={messageListRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
+            <div style={{ '--acc': C.cover, '--ink': C.ink, '--surface': C.surface, '--rule': C.rule }} ref={messageListRef} className="cm-list min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
               {messageLoading ? <SectionLoading label="Xabarlar yuklanmoqda…" compact />
-                : messages.map((message) => {
-                  const own = message.sender_id === session.user.id;
-                  const attached = !!message.resource_kind;
-                  return <div key={message.id} className={'flex ' + (own ? 'justify-end' : 'justify-start')}>
-                    <article data-community-message data-message-id={message.id} className="max-w-[88%] rounded-2xl border px-3 py-2" style={{ background: own ? C.paperSoft : C.surface, borderColor: C.rule }}>
-                      {!own && message.sender_name && <div className="mb-1 text-[10px] font-semibold" style={{ ...fontBody, color: C.accent }}>{message.sender_name}</div>}
-                      {message.body && <p className="whitespace-pre-wrap break-words text-sm" style={{ ...fontBody, color: C.ink }}>{message.body}</p>}
-                      {attached && <button type="button" onClick={() => onOpenResource?.(message.resource_kind, message)} className="mt-1 flex min-w-[180px] items-center gap-2 rounded-xl border p-2 text-left" style={{ background: C.paper, borderColor: C.rule }}>
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ color: C.accent, background: C.paperSoft }}>{message.resource_kind.includes('test') ? <Share2 size={15} /> : <Hash size={15} />}</span>
-                        <span className="min-w-0"><span className="block truncate text-xs font-semibold" style={{ ...fontBody, color: C.ink }}>{message.resource_title || 'Ulashilgan material'}</span><span className="block text-[10px]" style={{ ...fontBody, color: C.inkSoft }}>{message.resource_kind.includes('category') ? 'Soha' : message.resource_kind === 'test' ? 'Test' : 'Kurs mavzusi'}</span></span>
-                        <ChevronRight size={14} style={{ color: C.gold }} />
-                      </button>}
-                      <div className="mt-1 text-right text-[9px]" style={{ ...fontMono, color: C.inkSoft }}>{shortTime(message.created_at)}</div>
-                    </article>
-                  </div>;
-                })}
+                : <Messages messages={messages} userId={session.user.id} canManage={canManage || (isAdmin && selectedChat.kind !== 'direct')} direct={selectedChat.kind === 'direct'} onOpenResource={onOpenResource} onReply={(m) => { setEditing(null); setReplyTo(m); }} onEdit={(m) => { setReplyTo(null); setEditing(m); setDraft(m.body); }} reload={() => loadMessages(selectedChat.id, true)} time={shortTime} />}
               {!messageLoading && messages.length === 0 && <div className="my-auto grid min-h-40 place-items-center text-center"><div><span className="mx-auto grid h-10 w-10 place-items-center rounded-2xl" style={{ color: C.accent, background: C.paperSoft }}><MessageCircle size={18} /></span><p className="mt-2 text-xs" style={{ ...fontBody, color: C.inkSoft }}>{selectedChat.kind === 'news' ? 'Yangilik kanali hozircha bo‘sh.' : 'Birinchi xabarni yozing.'}</p></div></div>}
               <div ref={bottomRef} />
             </div>
             {selectedChat.is_member || selectedChat.kind === 'news' && isAdmin ? (
+              <>
+              <Tools key={selectedChat.id} tests={tests} loadTests={loadTests} onTest={(t) => void sendMessage(null, { kind: 'test', id: t.id, title: t.title, data: t })} onPoll={(poll) => void sendMessage(null, { poll })} />
+              {(replyTo || editing) && <div className="flex items-center gap-2 px-3 pt-2 text-xs" style={{ color: C.inkSoft }}><span className="min-w-0 flex-1 truncate">{editing ? 'Tahrirlash: ' + editing.body : 'Javob: ' + (replyTo.body || replyTo.resource_title)}</span><button type="button" aria-label="Bekor qilish" onClick={() => { setReplyTo(null); if (editing) setDraft(''); setEditing(null); }}><X size={16} /></button></div>}
               <form onSubmit={(event) => void sendMessage(event)} className="flex items-end gap-2 border-t p-2.5 sm:p-3" style={{ borderColor: C.rule }}>
                 <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(event); } }} rows={1} maxLength={8000} placeholder={selectedChat.kind === 'news' ? 'Yangilik yozing…' : 'Xabar yozing…'} className="max-h-32 min-h-10 min-w-0 flex-1 resize-y rounded-xl border px-3 py-2 text-sm outline-none" style={{ ...fontBody, color: C.ink, background: C.paper, borderColor: C.rule }} />
                 <button type="submit" disabled={sending || !draft.trim()} aria-label="Xabar yuborish" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ color: C.white, background: C.cover, opacity: sending || !draft.trim() ? .55 : 1 }}>{sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}</button>
               </form>
+              </>
             ) : (
               <div className="border-t p-3" style={{ borderColor: C.rule }}><button type="button" onClick={() => joinPublic(selectedChat.id)} className="w-full rounded-xl px-3 py-2 text-sm font-semibold" style={{ ...fontBody, color: C.white, background: C.cover }}>Guruhga qo‘shilib yozish</button></div>
             )}
@@ -517,6 +526,10 @@ export default function CommunityChatView({ session, isAdmin, onOpenProfile, dir
           )}
         </div>
       </div>
+
+      {settingsOpen && selectedChat && <Dialog title="Sozlamalar" onClose={() => setSettingsOpen(false)}>
+        <Settings chat={selectedChat} onClose={() => setSettingsOpen(false)} onInvite={() => { setSettingsOpen(false); void loadMembers(); }} onChanged={async (action) => { if (action !== 'update') { setActiveChat(null); setMobilePane('list'); } await loadChats(); }} />
+      </Dialog>}
 
       {createOpen && <Dialog title="Guruh yoki kanal yaratish" onClose={() => setCreateOpen(false)}>
         <form onSubmit={(event) => void createChat(event)} className="space-y-3">
