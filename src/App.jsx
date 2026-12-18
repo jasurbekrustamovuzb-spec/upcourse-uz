@@ -20,6 +20,7 @@ const MatchingTestForm = lazy(() => import('./MatchingTestForm.jsx'));
 const MatchingTestInteraction = lazy(() => import('./MatchingTestInteraction.jsx'));
 export const TeamBattleHub = lazy(() => import('./TeamBattle.jsx'));
 const DailyArenaView = lazy(() => import('./DailyArena.jsx'));
+import FloatingNav, { useSwipeTabs } from './FloatingNav.jsx';
 const GlobalSearchView = lazy(() => import('./GlobalSearch.jsx'));
 export const ProfileFollowView = lazy(() => import('./ProfileFollow.jsx'));
 const DeferredSharedResourcesPanel = lazy(() => import('./DeferredSharedResources.jsx').then((module) => ({ default: module.SharedResourcesPanel })));
@@ -2137,7 +2138,7 @@ export function PinnedAddButton({ icon: Icon, label, onClick, hideOnMobile = fal
   const kind = Icon === BookOpen ? 'course' : 'test';
   const tone = getBrowseTone(kind, theme);
   return (
-    <div className={`pointer-events-none fixed right-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 md:bottom-5${hideOnMobile ? ' max-md:hidden' : ''}`}>
+    <div className={`pointer-events-none fixed right-3 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-30 md:bottom-5${hideOnMobile ? ' max-md:hidden' : ''}`}>
       <button type="button" onClick={onClick} aria-label={label} title={label} className="pointer-events-auto inline-flex h-12 items-center gap-2.5 rounded-xl border px-4 text-xs font-semibold transition-colors hover:brightness-105 focus-visible:outline focus-visible:outline-2" style={{ ...fontBody, color: tone.color, background: tone.soft, borderColor: tone.line, outlineColor: C.gold, boxShadow: theme === 'dark' ? '0 5px 14px rgba(0,0,0,.18)' : '0 4px 12px rgba(31,61,43,.10)' }}>
         <span className="relative inline-flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: theme === 'dark' ? '#25352B' : '#FFFFFF', color: tone.color }}><Icon size={15} /><Plus size={9} className="absolute -right-0.5 -top-0.5 rounded-full" style={{ background: tone.soft, color: tone.color }} /></span>
         {label}
@@ -4497,6 +4498,17 @@ export default function App() {
     return () => document.removeEventListener('mousedown', handler);
   }, [createMenuOpen]);
 
+  /* Mobil: kontentni chapga/o‘ngga surib bo‘lim almashtirish + yo‘nalishli animatsiya */
+  const tabIdsForSwipe = TABS.map((t) => t.id);
+  const swipeEnabled = !readingActive && !viewingUsername && !globalSearchOpen && !learningTasksOpen && !giftOpen && !createMenuOpen;
+  useSwipeTabs({ ids: tabIdsForSwipe, activeId: tab, onSelect: goTo, enabled: swipeEnabled });
+  const slideRef = useRef({ idx: tabIdsForSwipe.indexOf(tab), dir: 0 });
+  const curTabIdx = tabIdsForSwipe.indexOf(tab);
+  if (curTabIdx !== slideRef.current.idx) {
+    slideRef.current = { idx: curTabIdx, dir: curTabIdx < 0 || slideRef.current.idx < 0 ? 0 : Math.sign(curTabIdx - slideRef.current.idx) };
+  }
+  const slideClass = slideRef.current.dir > 0 ? ' app-slide-r' : slideRef.current.dir < 0 ? ' app-slide-l' : '';
+
   function pickCreate(kind) {
     setCreateMenuOpen(false);
     goToCommunity(kind);
@@ -4519,8 +4531,14 @@ export default function App() {
           to { opacity: 1; transform: translateY(0); }
         }
         .app-fade-slide { animation: appFadeSlide 220ms ease; }
+        @keyframes appSlideInR { from { opacity: 0; transform: translate3d(34px, 0, 0); } to { opacity: 1; transform: none; } }
+        @keyframes appSlideInL { from { opacity: 0; transform: translate3d(-34px, 0, 0); } to { opacity: 1; transform: none; } }
+        @media (max-width: 767px) {
+          .app-slide-r { animation: appSlideInR 340ms cubic-bezier(.22,.9,.3,1) backwards; }
+          .app-slide-l { animation: appSlideInL 340ms cubic-bezier(.22,.9,.3,1) backwards; }
+        }
         @media (prefers-reduced-motion: reduce) {
-          .app-fade-slide { animation: none; }
+          .app-fade-slide, .app-slide-r, .app-slide-l { animation: none !important; }
         }
 
         /* Jonli test — taymer oxirgi soniyalarda sekin "nafas olish" effekti
@@ -4654,7 +4672,7 @@ export default function App() {
         </aside>
       )}
 
-      <div className="flex-1 min-w-0 pb-24 md:pb-0 min-h-screen flex flex-col">
+      <div className="flex-1 min-w-0 pb-32 md:pb-0 min-h-screen flex flex-col">
       {!readingActive && (
         <div className="hidden md:flex sticky top-0 z-30 items-center gap-3 px-6 h-16" style={{ background: C.surface, borderBottom: `1px solid ${C.rule}` }}>
           <button type="button" onClick={() => setGlobalSearchOpen(true)} className="flex w-full max-w-sm items-center gap-2 rounded-lg border px-3 py-2 text-sm" style={{ ...fontBody, color: C.inkSoft, borderColor: C.rule }}>
@@ -4778,7 +4796,7 @@ export default function App() {
                 <button onClick={() => setActionError(null)}><X size={15} /></button>
               </div>
             )}
-            <PaperPanel key={viewingUsername ? `profile:${viewingUsername}` : tab} className="app-fade-slide">
+            <PaperPanel key={viewingUsername ? `profile:${viewingUsername}` : tab} className={`app-fade-slide${slideClass}`}>
               <RouteErrorBoundary onHome={() => goTo('kurslar')}>
               {viewingUsername && (
                 <Suspense fallback={<SectionLoading label="Profil yuklanmoqda…" compact />}><DeferredPublicProfileView username={viewingUsername} courses={courses} tests={tests} onBack={nav.back} onOpenItem={openFromProfile} onOpenProfile={openSearchProfile} onOpenChat={openCommunityDirect} session={session} /></Suspense>
@@ -4887,34 +4905,18 @@ export default function App() {
 
       </div>
 
-      {/* Mobil pastki navigatsiya paneli: beshta bo‘lim teng kenglikda */}
+      {/* Mobil suzuvchi navigatsiya paneli: shishasimon, surib almashtiriladigan */}
       {!readingActive && (
-        <nav
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 flex items-start px-1 pb-[max(8px,env(safe-area-inset-bottom))] pt-2"
-          style={{ background: C.surface, borderTop: `1px solid ${C.rule}`, boxShadow: '0 -4px 16px rgba(20,30,60,0.06)' }}
-          aria-label="Asosiy navigatsiya"
-        >
-          {TABS.map((t) => {
-            const Icon = MOBILE_NAV_ICONS[t.id] || t.icon;
-            const activeTab = tab === t.id;
-            const label = t.id === 'arena' ? 'Arena' : t.label;
-            return (
-              <button
-                key={t.id}
-                onClick={() => goTo(t.id)}
-                aria-current={activeTab ? 'page' : undefined}
-                className="nav-btn flex flex-1 min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-1 rounded-xl focus-visible:outline focus-visible:outline-2"
-                style={{ color: activeTab ? '#FF6B4A' : C.inkSoft, background: 'transparent', outlineColor: C.gold }}
-              >
-                <span className="relative inline-flex">
-                  <Icon size={22} strokeWidth={activeTab ? 2 : 1.7} />
-                  {t.id === 'kurslar' && <span aria-hidden="true" className="absolute rounded-full" style={{ top: -2, right: -3, width: 7, height: 7, background: '#FF6B4A', border: `1.5px solid ${C.surface}` }} />}
-                </span>
-                <span className="text-[11px] leading-tight whitespace-nowrap" style={{ ...fontBody, fontWeight: activeTab ? 600 : 500 }}>{label}</span>
-              </button>
-            );
-          })}
-        </nav>
+        <FloatingNav
+          tabs={TABS}
+          icons={MOBILE_NAV_ICONS}
+          activeId={tab}
+          onSelect={goTo}
+          C={C}
+          fontBody={fontBody}
+          dark={theme === 'dark'}
+          dotId="kurslar"
+        />
       )}
 
       {globalSearchOpen && <Suspense fallback={<div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh]" style={{ background: 'rgba(12,24,17,.45)' }}><Loader2 size={22} className="animate-spin" style={{ color: C.goldSoft }} /></div>}>
