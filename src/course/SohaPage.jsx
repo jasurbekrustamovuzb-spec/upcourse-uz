@@ -1,14 +1,12 @@
-import { Suspense, lazy, useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Award, CheckCircle2, ListChecks, Pencil, Play, Share2, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Award, CheckCircle2, ListChecks, MoreVertical, Pencil, Play, Share2, Trash2, X } from 'lucide-react';
 import { AuthorLine, buildShareUrl, shareItem } from '../App.jsx';
 import { formatMinutes, percent } from './cp-data.js';
 import { bannerWideFor } from './banners.js';
 import { useSohaGroups } from './CourseHome.jsx';
 import { CpRoot } from './ui.jsx';
 import './home.css';
-
-const LinkedTests = lazy(() => import('../CourseLinkedTests.jsx'));
 
 const FAIL = 'Saqlab bo‘lmadi. Ruxsatingiz yoki internetni tekshirib, qayta urinib ko‘ring.';
 
@@ -51,13 +49,13 @@ const STATE = [['Yangi', ''], ['Ko‘rilgan', 'seen'], ['O‘zlashtirilgan', 'do
 /* Soha sahifasi: mavzular ro‘yxati, natija, test va sertifikat — ixcham */
 export default function SohaPage({
   categoryId, catalog, categories, session, isAdmin,
-  onBack, onOpenTopic, onStart, onRenameCategory, onDeleteCategory, onEditTopic, onDeleteTopic, onOpenCategoryTests, onOpenTest,
+  onBack, onRenameCategory, onDeleteCategory, onEditTopic, onDeleteTopic, onOpenCategoryTests, onOpenLegacyTopic,
 }) {
   const userId = session?.user?.id;
   const { groups, stateOf, markSeen, setMastery, sumTests, sumMinutes, countState, nextTopic } = useSohaGroups({ catalog, categories, userId });
   const [dialog, setDialog] = useState(null); // { type: 'rename' | 'delete-soha' | 'delete-topic', topic? }
   const [name, setName] = useState('');
-  const [testsOpen, setTestsOpen] = useState(null); // ochiq turgan mavzu id
+  const [menu, setMenu] = useState(null); // ochiq turgan mavzu menyusi (mavzu id)
   const g = groups.find((x) => x.id === categoryId);
 
   if (!g) {
@@ -84,8 +82,8 @@ export default function SohaPage({
   const canEditTopic = (t) => !!(isAdmin || (userId && t.author_id === userId));
   const idx = Math.max(0, groups.findIndex((x) => x.id === g.id));
 
-  const open = (t) => { if (stateOf(t) === 0) markSeen(t.legacyCourseId); onOpenTopic(t.id); };
-  const shareTopic = (t) => shareItem(buildShareUrl({ kurs: t.id }), t.title, t.subtitle || t.title);
+  const open = (t) => { if (stateOf(t) === 0) markSeen(t.legacyCourseId); onOpenLegacyTopic(t.legacyCourseId, g.id); };
+  const shareTopic = (t) => shareItem(buildShareUrl({ course: t.legacyCourseId }), t.title, t.subtitle || t.title);
   const shareSoha = () => shareItem(buildShareUrl({ soha: g.id }), g.name, `${g.name} — ${total} ta mavzu`);
 
   return (
@@ -113,7 +111,7 @@ export default function SohaPage({
           {hasCert && <small className="cert"><Award size={14} /> Testlardan {pass}% va undan yuqori ball to‘plasangiz sertifikat olasiz</small>}
         </div>
         <div className="sp2-cta">
-          <button type="button" className="ch-go" onClick={() => onStart(next.id)}><Play size={15} fill="currentColor" /> {done + seen > 0 ? 'Davom etish' : 'Boshlash'}</button>
+          <button type="button" className="ch-go" onClick={() => open(next)}><Play size={15} fill="currentColor" /> {done + seen > 0 ? 'Davom etish' : 'Boshlash'}</button>
           {tests > 0 && onOpenCategoryTests && <button type="button" className="ch-pill" onClick={() => onOpenCategoryTests(g.id)}><ListChecks size={16} /> Birlashgan test</button>}
         </div>
       </section>
@@ -138,18 +136,18 @@ export default function SohaPage({
                   </small>
                 </button>
                 <span className="sp2-tools">
-                  <button type="button" className="ch-icon-btn" aria-expanded={testsOpen === t.id} aria-label={`${t.title} bo‘yicha testlar`} title="Mavzu testlari" onClick={() => setTestsOpen(testsOpen === t.id ? null : t.id)}><ListChecks size={16} /></button>
-                  <button type="button" className="ch-icon-btn" aria-label={`${t.title}ni ulashish`} title="Ulashish" onClick={() => shareTopic(t)}><Share2 size={16} /></button>
-                  {manage && onEditTopic && <button type="button" className="ch-icon-btn" aria-label={`${t.title}ni tahrirlash`} title="Tahrirlash" onClick={() => onEditTopic(t.legacyCourseId, g.id)}><Pencil size={16} /></button>}
-                  {manage && onDeleteTopic && <button type="button" className="ch-icon-btn danger" aria-label={`${t.title}ni o‘chirish`} title="O‘chirish" onClick={() => setDialog({ type: 'delete-topic', topic: t })}><Trash2 size={16} /></button>}
+                  <button type="button" className="ch-icon-btn" aria-haspopup="menu" aria-expanded={menu === t.id} aria-label={`${t.title}: amallar`} onClick={() => setMenu(menu === t.id ? null : t.id)}><MoreVertical size={18} /></button>
+                  {menu === t.id && (
+                    <>
+                      <div className="sp2-scrim" onClick={() => setMenu(null)} />
+                      <div className="sp2-menu" role="menu">
+                        <button type="button" role="menuitem" onClick={() => { setMenu(null); shareTopic(t); }}><Share2 size={15} /> Ulashish</button>
+                        {manage && onEditTopic && <button type="button" role="menuitem" onClick={() => { setMenu(null); onEditTopic(t.legacyCourseId, g.id); }}><Pencil size={15} /> Tahrirlash</button>}
+                        {manage && onDeleteTopic && <button type="button" role="menuitem" className="danger" onClick={() => { setMenu(null); setDialog({ type: 'delete-topic', topic: t }); }}><Trash2 size={15} /> O‘chirish</button>}
+                      </div>
+                    </>
+                  )}
                 </span>
-                {testsOpen === t.id && (
-                  <div className="sp2-tests">
-                    <Suspense fallback={<small className="cp-soft">Yuklanmoqda…</small>}>
-                      <LinkedTests courseId={t.legacyCourseId} categoryId={g.id === '_other' ? null : g.id} courseAuthorId={t.author_id} userId={userId} isAdmin={isAdmin} onOpenTest={(id) => onOpenTest?.(id)} />
-                    </Suspense>
-                  </div>
-                )}
               </div>
             );
           })}
