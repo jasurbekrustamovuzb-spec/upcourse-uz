@@ -86,7 +86,27 @@ const SCENES = {
     <circle cx='160' cy='96' r='34' ${o(0.2)}/><circle cx='224' cy='150' r='20' ${o(0.3)}/>`],
 };
 
-export const BANNERS = Object.entries(SCENES).map(([key, [label, c1, c2, body]]) => ({ key, label, src: wrap(c1, c2, body), wide: wrap(c1, c2, body, true) }));
+/* Bannerlar faqat kerak bo‘lganda yasaladi (sahifa ochilishida 2×N ta katta SVG qurilmaydi) va bitta Blob URL
+   sifatida keshlanadi: kartalarning style'ida uzun data: satr emas, qisqa havola bo‘ladi, rasm esa bir marta dekod qilinadi. */
+const bannerUrlCache = new Map();
+const cachedBannerUrl = (id, make) => {
+  if (bannerUrlCache.has(id)) return bannerUrlCache.get(id);
+  let url = make();
+  try {
+    if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+      const svg = decodeURIComponent(url.slice(url.indexOf(',') + 1));
+      url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    }
+  } catch { /* Blob ishlamasa data: havola qoladi */ }
+  bannerUrlCache.set(id, url);
+  return url;
+};
+export const BANNERS = Object.entries(SCENES).map(([key, [label, c1, c2, body]]) => ({
+  key,
+  label,
+  get src() { return cachedBannerUrl(`${key}:s`, () => wrap(c1, c2, body)); },
+  get wide() { return cachedBannerUrl(`${key}:w`, () => wrap(c1, c2, body, true)); },
+}));
 const BY_KEY = Object.fromEntries(BANNERS.map((b) => [b.key, b]));
 
 const GUESS = [

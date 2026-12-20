@@ -302,3 +302,15 @@
 .sp2-menu button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--cp-ink); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
 .sp2-menu button:hover { background: var(--ch-ac-soft); }
 .sp2-menu button.danger { color: #A8574E; }
+
+/* ---- Scroll silliqligi: og‘ir effektlar olib tashlandi ---- */
+.ch-card { transition: none; contain: layout paint; }
+.ch-banner { contain: paint; }
+.ch-more { height: 1px; }
+@media (hover: hover) { .ch-card { transition: transform .18s, box-shadow .18s; } }
+@media (hover: none) { .ch-card:hover { transform: none; box-shadow: none; } }
+@media (max-width: 767px) {
+  .chm-card.ch-card, .chm-card.ch-card:hover { box-shadow: 0 2px 8px rgba(20,30,60,.06); }
+  .chm-card .ch-icon-btn.glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,255,255,.86); }
+  .cp-root[data-theme='dark'] .chm-card .ch-icon-btn.glass { background: rgba(20,26,44,.82); }
+}

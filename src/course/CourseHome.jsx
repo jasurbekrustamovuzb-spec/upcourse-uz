@@ -116,6 +116,24 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
   const shown = topic === 'all' ? cards : cards.filter((c) => topicOf(c) === topic);
   const totalCards = groups.length + courses.length;
 
+  /* Kartalar bo‘laklab ko‘rsatiladi: avval birinchilari, pastga tushganda keyingilari qo‘shiladi.
+     Qo‘shilgan kartalar o‘rnini o‘zgartirmaydi va yarim chizilib qolmaydi. */
+  const PAGE = isMobile ? 6 : 12;
+  const [limit, setLimit] = useState(PAGE);
+  const sentinelRef = useRef(null);
+  useEffect(() => { setLimit(PAGE); }, [q, topic, PAGE]);
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || shown.length <= limit) return undefined;
+    if (typeof IntersectionObserver === 'undefined') { setLimit(shown.length); return undefined; }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) setLimit((n) => n + PAGE);
+    }, { rootMargin: '900px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [limit, shown.length, PAGE]);
+  const visible = shown.slice(0, limit);
+
   const resume = useMemo(() => {
     const active = courses.filter((p) => enrollments[p.id] && progressOf(p) < 100)
       .sort((a, b) => new Date(enrollments[b.id].last_seen_at) - new Date(enrollments[a.id].last_seen_at));
@@ -254,7 +272,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
         <>
           <p className="ch-count">{shown.length} ta kurs{isMobile ? ' mavjud' : ''}</p>
           <div className="ch-grid">
-            {shown.map((c, index) => {
+            {visible.map((c, index) => {
               if (c.kind === 'soha') {
                 const g = c.group;
                 const total = g.topics.length;
@@ -363,6 +381,7 @@ export default function CourseHome({ session, catalog, categories, isAdmin, onOp
               );
             })}
           </div>
+          {shown.length > limit && <div ref={sentinelRef} className="ch-more" aria-hidden="true" />}
         </>
       )}
       {renderModal()}
