@@ -276,3 +276,39 @@
   .chm-sheet-item:active { background: var(--ch-warm); }
   .chm-sheet-item.danger { color: #C2392B; }
 }
+
+/* ---- Soha sahifasi (ixcham) ---- */
+.sp2-head .ch-banner { height: clamp(110px, 16vw, 160px); }
+.sp2-summary { display: grid; gap: 14px; margin-top: 14px; padding: 16px; border-radius: 20px; border: 1px solid var(--ch-line); background: var(--cp-surface); }
+@media (min-width: 700px) { .sp2-summary { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; } }
+.sp2-progress { display: grid; gap: 8px; min-width: 0; }
+.sp2-progress .top { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+.sp2-progress .top span { font-weight: 750; }
+.sp2-progress .cert { display: inline-flex; align-items: center; gap: 6px; color: var(--cp-soft); font-size: 12.5px; line-height: 1.4; }
+.sp2-progress .cert svg { flex: none; color: var(--ch-ac); }
+.sp2-cta { display: flex; gap: 8px; flex-wrap: wrap; }
+.sp2-cta .ch-go { flex: 1 1 140px; min-width: 140px; }
+.sp2-cta .ch-pill { flex: 1 1 140px; justify-content: center; min-height: 40px; }
+.sp2-h { margin: 22px 0 10px; font-size: 19px; }
+.sp2-list { display: grid; gap: 8px; }
+.sp2-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 8px 8px 8px; border-radius: 16px; border: 1px solid var(--ch-line); background: var(--cp-surface); }
+.sp2-row.done { background: var(--ch-warm); }
+.sp2-num { width: 40px; height: 40px; border: 0; border-radius: 12px; display: grid; place-items: center; font-weight: 750; font-size: 14px; cursor: pointer; background: var(--ch-ac-soft); color: var(--ch-ac-ink); }
+.sp2-row.done .sp2-num { background: var(--ch-ok); color: #fff; }
+.sp2-open { all: unset; cursor: pointer; display: grid; gap: 3px; min-width: 0; padding: 2px 0; }
+.sp2-open strong { font-size: 15px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; color: var(--cp-ink); }
+.sp2-open small { color: var(--cp-soft); font-size: 12.5px; }
+.sp2-state { font-weight: 700; }
+.sp2-state.done { color: var(--ch-ok); }
+.sp2-state.seen { color: var(--ch-ac); }
+.sp2-open:focus-visible, .sp2-num:focus-visible { outline: 2px solid var(--ch-ac); outline-offset: 2px; border-radius: 10px; }
+.sp2-tools { display: flex; gap: 2px; }
+.sp2-tools .ch-icon-btn { width: 36px; height: 36px; }
+.sp2-dialog-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.ch-pill.danger { background: #A8574E; border-color: #A8574E; color: #fff; }
+@media (max-width: 520px) {
+  .sp2-row { grid-template-columns: 38px minmax(0, 1fr); }
+  .sp2-tools { grid-column: 2; justify-content: flex-start; margin-top: -2px; }
+}
+.sp2-tests { grid-column: 1 / -1; padding: 4px 6px 10px; border-top: 1px dashed var(--ch-line); }
+.sp2-tests section { margin-top: 10px !important; }
