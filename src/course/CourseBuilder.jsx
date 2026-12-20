@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ClipboardCheck, FileQuestion, Loader2, PlayCircle, Plus, Save, Settings2, Trash2, Wand2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, ClipboardCheck, FileQuestion, Loader2, PlayCircle, Plus, Save, Trash2, Wand2 } from 'lucide-react';
 import { supabase } from '../supabaseClient.js';
 import { KIND_LABEL, LANGUAGES, LEVELS, sortItems, toList } from './cp-data.js';
 import { BANNERS, bannerKeyOf, guessBannerKey } from './banners.js';
@@ -135,44 +135,36 @@ export default function CourseBuilder({ programId, session, profile, categories,
   return (
     <CpRoot>
       <button type="button" className="ch-pill" onClick={onBack} style={{ marginBottom: 12 }}><ArrowLeft size={15} /> Bekor qilish</button>
-      <h2 className="ch-h" style={{ fontSize: 24, margin: '0 0 14px' }}>{programId ? 'Kursni tahrirlash' : 'Yangi kurs'}</h2>
+      <h2 className="ch-h" style={{ fontSize: 22, margin: '0 0 12px' }}>{programId ? 'Kursni tahrirlash' : 'Yangi kurs'}</h2>
       <div className="bd-wrap">
-        <section className="bd-card">
+        <section className="bd-flat">
           <label className="cp-field"><span>Kurs nomi</span><input className="cp-input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Masalan: Ingliz tili: A2 → B1" /></label>
-          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <div className="bd-row3">
             <label className="cp-field"><span>Soha</span><select className="cp-select" value={f.category_id} onChange={(e) => set({ category_id: e.target.value })}><option value="">Tanlanmagan</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-            <label className="cp-field"><span>Qisqa tavsif</span><input className="cp-input" value={f.subtitle} onChange={(e) => set({ subtitle: e.target.value })} placeholder="Kartada ko‘rinadi" /></label>
+            <label className="cp-field"><span>Daraja</span><select className="cp-select" value={f.level} onChange={(e) => set({ level: e.target.value })}>{Object.entries(LEVELS).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}</select></label>
+            <label className="cp-field"><span>Til</span><select className="cp-select" value={f.language} onChange={(e) => set({ language: e.target.value })}>{Object.entries(LANGUAGES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           </div>
-          <div className="cp-field"><span>Banner rasmi</span>
-            <div className="bd-banners" role="group" aria-label="Banner tanlash">
+          <label className="cp-field"><span>Tavsif</span><textarea className="cp-textarea" rows={3} value={f.description} onChange={(e) => { set({ description: e.target.value, subtitle: e.target.value.split('\n')[0].slice(0, 140) }); }} placeholder="Kurs nima haqida? (birinchi qator kartada ko‘rinadi)" /></label>
+          <div className="cp-field"><span>Muqova</span>
+            <div className="bd-swatches" role="group" aria-label="Muqova tanlash">
+              <button type="button" className="bd-sw auto" aria-pressed={!bannerKeyOf(f.accent)} title="Avtomatik" onClick={() => set({ accent: '' })}>Avto</button>
               {BANNERS.map((b) => (
-                <button key={b.key} type="button" className="bd-banner" aria-pressed={bannerKeyOf(f.accent) === b.key} onClick={() => set({ accent: `img:${b.key}` })}>
-                  <i style={{ backgroundImage: `url("${b.src}")` }} /><span>{b.label}</span>
-                </button>
+                <button key={b.key} type="button" className="bd-sw" title={b.label} aria-label={b.label} aria-pressed={bannerKeyOf(f.accent) === b.key} onClick={() => set({ accent: `img:${b.key}` })} style={{ backgroundImage: `url("${b.src}")` }} />
               ))}
             </div>
-            {!bannerKeyOf(f.accent) && <small className="cp-soft">Tanlamasangiz, kurs nomiga mos banner o‘zi qo‘yiladi.</small>}
           </div>
-          <details className="bd-more">
-            <summary><Settings2 size={16} /> Qo‘shimcha sozlamalar <ChevronDown size={15} /></summary>
-            <div style={{ display: 'grid', gap: 12 }}>
-              <label className="cp-field"><span>Batafsil tavsif</span><textarea className="cp-textarea" value={f.description} onChange={(e) => set({ description: e.target.value })} /></label>
-              <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-                <label className="cp-field"><span>Daraja</span><select className="cp-select" value={f.level} onChange={(e) => set({ level: e.target.value })}>{Object.entries(LEVELS).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}</select></label>
-                <label className="cp-field"><span>Til</span><select className="cp-select" value={f.language} onChange={(e) => set({ language: e.target.value })}>{Object.entries(LANGUAGES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-                <label className="cp-field"><span>O‘tish bali (%)</span><input className="cp-input" type="number" min={1} max={100} value={f.pass_score} onChange={(e) => set({ pass_score: e.target.value })} /></label>
-              </div>
-              <label className="cp-field"><span>Nimani o‘rganadilar (har qatorda bittadan)</span><textarea className="cp-textarea" value={f.outcomes} onChange={(e) => set({ outcomes: e.target.value })} /></label>
-              <label className="cp-field"><span>Boshlashdan oldin kerak bo‘lgan bilim</span><textarea className="cp-textarea" value={f.requirements} onChange={(e) => set({ requirements: e.target.value })} /></label>
-              <label className="cp-field"><span>Kimlar uchun</span><input className="cp-input" value={f.audience} onChange={(e) => set({ audience: e.target.value })} /></label>
-              <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={f.certificate_enabled} onChange={(e) => set({ certificate_enabled: e.target.checked })} style={{ width: 20, height: 20 }} /> Kurs tugagach sertifikat berilsin</label>
-              <div><button type="button" className="ch-pill" onClick={fillFromCategory} title="Tanlangan sohadagi hamma tasdiqlangan mavzu darsga aylanadi"><Wand2 size={14} /> Sohadagi mavzularni qo‘shish</button></div>
-              <div><button type="button" className="ch-pill" onClick={() => setMods([...mods, { id: uid(), title: `${mods.length + 1}-bo‘lim`, description: '', items: [] }])}><Plus size={14} /> Yangi bo‘lim qo‘shish</button></div>
-            </div>
-          </details>
+          <div className="bd-row3">
+            <label className="cp-field"><span>O‘tish bali (%)</span><input className="cp-input" type="number" min={1} max={100} value={f.pass_score} onChange={(e) => set({ pass_score: e.target.value })} /></label>
+            <label className="cp-field"><span>Kimlar uchun</span><input className="cp-input" value={f.audience} onChange={(e) => set({ audience: e.target.value })} /></label>
+            <label className="bd-check"><input type="checkbox" checked={f.certificate_enabled} onChange={(e) => set({ certificate_enabled: e.target.checked })} /> Sertifikat berilsin</label>
+          </div>
+          <div className="bd-row2">
+            <label className="cp-field"><span>Nimani o‘rganadilar <small className="cp-soft">(qatorma-qator)</small></span><textarea className="cp-textarea" rows={2} value={f.outcomes} onChange={(e) => set({ outcomes: e.target.value })} /></label>
+            <label className="cp-field"><span>Boshlashdan oldin kerak <small className="cp-soft">(qatorma-qator)</small></span><textarea className="cp-textarea" rows={2} value={f.requirements} onChange={(e) => set({ requirements: e.target.value })} /></label>
+          </div>
         </section>
 
-        <section className="bd-card">
+        <section className="bd-flat">
           <h3 className="ch-h" style={{ margin: 0, fontSize: 18 }}>Darslar <span className="cp-soft" style={{ fontWeight: 500, fontSize: 14 }}>· {total} ta</span></h3>
           {mods.map((m, mi) => (
             <div key={m.id} style={{ display: 'grid', gap: 8 }}>
@@ -219,10 +211,14 @@ export default function CourseBuilder({ programId, session, profile, categories,
               )}
             </div>
           ))}
+          <div className="bd-add">
+            <button type="button" className="ch-pill" onClick={() => setMods([...mods, { id: uid(), title: `${mods.length + 1}-bo‘lim`, description: '', items: [] }])}><Plus size={14} /> Bo‘lim qo‘shish</button>
+            <button type="button" className="ch-pill" onClick={fillFromCategory} title="Tanlangan sohadagi hamma tasdiqlangan mavzu darsga aylanadi"><Wand2 size={14} /> Sohadagi mavzularni qo‘shish</button>
+          </div>
         </section>
 
         {error && <div className="cp-error" role="alert">{error}</div>}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div className="bd-savebar">
           <button type="button" className="ch-pill" disabled={busy} onClick={() => save('private')}><Save size={15} /> Qoralama</button>
           <button type="button" className="ch-pill main" disabled={busy} onClick={() => save(isAdmin ? 'approved' : 'pending')}>{busy ? 'Saqlanmoqda…' : isAdmin ? 'Saqlash va e’lon qilish' : 'Tekshirishga yuborish'}</button>
         </div>
