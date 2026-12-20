@@ -2147,7 +2147,7 @@ export function PinnedAddButton({ icon: Icon, label, onClick, hideOnMobile = fal
   );
 }
 
-function CoursesView({ profile, courses, categories, updateCourse, deleteCourse, renameCategory, deleteCategory, onGoToCommunity, onOpenTasks, onOpenTest, onReadingChange, isAdmin, session, onRequireAccount, initialOpenId, initialCategoryId, ensureCourseContent, learningTaskComplete, pausedTests, onResumePausedTest, onPausedTestVisibilityChange, onShareToFollowers }) {
+function CoursesView({ onOpenCategoryTests, profile, courses, categories, updateCourse, deleteCourse, renameCategory, deleteCategory, onGoToCommunity, onOpenTasks, onOpenTest, onReadingChange, isAdmin, session, onRequireAccount, initialOpenId, initialCategoryId, ensureCourseContent, learningTaskComplete, pausedTests, onResumePausedTest, onPausedTestVisibilityChange, onShareToFollowers }) {
   const { theme } = useContext(ThemeContext);
   const [categoryId, setCategoryId] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -2313,7 +2313,7 @@ function CoursesView({ profile, courses, categories, updateCourse, deleteCourse,
     return (
       <div>
         <Suspense fallback={<SectionLoading label="Kurslar yuklanmoqda…" compact />}>
-          <CoursePlatform session={session} profile={profile} categories={approvedCategories} isAdmin={isAdmin} onModeChange={setCpMode} onRequireAccount={onRequireAccount} legacyCourses={courses} onOpenLegacy={goCourse} renameCategory={renameCategory} deleteCategory={deleteCategory} onOpenTasks={onOpenTasks} learningTaskComplete={learningTaskComplete} />
+          <CoursePlatform session={session} profile={profile} categories={approvedCategories} isAdmin={isAdmin} onModeChange={setCpMode} onRequireAccount={onRequireAccount} legacyCourses={courses} onOpenLegacy={goCourse} onEditTopic={goEdit} onDeleteTopic={deleteCourse} onOpenCategoryTests={onOpenCategoryTests} renameCategory={renameCategory} deleteCategory={deleteCategory} onOpenTasks={onOpenTasks} learningTaskComplete={learningTaskComplete} />
         </Suspense>
         {cpMode === 'home' && (
           <div className="mt-8">
@@ -4801,7 +4801,7 @@ export default function App() {
               {viewingUsername && (
                 <Suspense fallback={<SectionLoading label="Profil yuklanmoqda…" compact />}><DeferredPublicProfileView username={viewingUsername} courses={courses} tests={tests} onBack={nav.back} onOpenItem={openFromProfile} onOpenProfile={openSearchProfile} onOpenChat={openCommunityDirect} session={session} /></Suspense>
               )}
-              {!viewingUsername && tab === 'kurslar' && <CoursesView profile={profile} pausedTests={pausedTests} onResumePausedTest={resumePausedTest} onPausedTestVisibilityChange={setPausedTestHomeVisibility} onOpenTasks={() => setLearningTasksOpen(true)} learningTaskComplete={learningTaskComplete} courses={courses} categories={categories} updateCourse={updateCourse} deleteCourse={deleteCourse} renameCategory={renameCategory} deleteCategory={deleteCategory} onGoToCommunity={goToCommunity} onReadingChange={handleReadingChange} isAdmin={isAdmin} session={session} onShareToFollowers={shareResourceToChat} onRequireAccount={() => setTab('profil')} initialOpenId={openRequest?.type === 'course' ? openRequest.id : (initialDeepLink?.type === 'course' ? initialDeepLink.value : (initialPosition.kurslar?.openId || null))} initialCategoryId={openRequest?.type === 'courseCategory' ? openRequest.id : initialDeepLink?.type === 'courseCategory' ? initialDeepLink.value : initialDeepLink ? null : (initialPosition.kurslar?.categoryId || null)} ensureCourseContent={ensureCourseContent} onOpenTest={(id) => openSearchItem('test', id)} />}
+              {!viewingUsername && tab === 'kurslar' && <CoursesView onOpenCategoryTests={(id) => openSearchItem('testCategory', id)} profile={profile} pausedTests={pausedTests} onResumePausedTest={resumePausedTest} onPausedTestVisibilityChange={setPausedTestHomeVisibility} onOpenTasks={() => setLearningTasksOpen(true)} learningTaskComplete={learningTaskComplete} courses={courses} categories={categories} updateCourse={updateCourse} deleteCourse={deleteCourse} renameCategory={renameCategory} deleteCategory={deleteCategory} onGoToCommunity={goToCommunity} onReadingChange={handleReadingChange} isAdmin={isAdmin} session={session} onShareToFollowers={shareResourceToChat} onRequireAccount={() => setTab('profil')} initialOpenId={openRequest?.type === 'course' ? openRequest.id : (initialDeepLink?.type === 'course' ? initialDeepLink.value : (initialPosition.kurslar?.openId || null))} initialCategoryId={openRequest?.type === 'courseCategory' ? openRequest.id : initialDeepLink?.type === 'courseCategory' ? initialDeepLink.value : initialDeepLink ? null : (initialPosition.kurslar?.categoryId || null)} ensureCourseContent={ensureCourseContent} onOpenTest={(id) => openSearchItem('test', id)} />}
               {!viewingUsername && tab === 'testlar' && (initialDeepLink?.type === 'test' && sharedTestEntryActive && !session?.user?.id ? (
                 authLoading ? <SectionLoading label="Akkaunt tekshirilmoqda…" compact /> : <TestAccountPrompt
                   busy={testAuthBusy}

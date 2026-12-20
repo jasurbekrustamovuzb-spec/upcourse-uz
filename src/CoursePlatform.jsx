@@ -10,6 +10,9 @@ import CourseDetail from './course/CourseDetail.jsx';
 import CoursePlayer from './course/CoursePlayer.jsx';
 import CourseBuilder from './course/CourseBuilder.jsx';
 
+/* Mavzu tahrirlangach, shu sohaga qaytish uchun */
+const RETURN_SOHA_KEY = 'upcourse_return_soha';
+
 /* ?sertifikat=KOD havolasi: sertifikat haqiqiyligini tekshirish kartasi */
 function VerifyCertificate({ initialCode, onClose }) {
   const [code, setCode] = useState(initialCode || '');
@@ -59,7 +62,7 @@ function ProgramScreen({ programId, session, profile, isAdmin, categories, start
 }
 
 /* Kurs platformasining kirish nuqtasi. mode: home | detail | player | builder */
-export default function CoursePlatform({ session, profile, categories, isAdmin, onModeChange, onRequireAccount, legacyCourses = [], onOpenLegacy, onOpenTasks, learningTaskComplete, renameCategory, deleteCategory }) {
+export default function CoursePlatform({ session, profile, categories, isAdmin, onModeChange, onRequireAccount, legacyCourses = [], onOpenLegacy, onOpenTasks, learningTaskComplete, renameCategory, deleteCategory, onEditTopic, onDeleteTopic, onOpenCategoryTests }) {
   const userId = session?.user?.id;
   const catalog = useCatalog(userId, legacyCourses);
   const { pushNav } = useContext(NavContext);
@@ -97,6 +100,23 @@ export default function CoursePlatform({ session, profile, categories, isAdmin, 
     catalog.reload();
     return ok;
   };
+  /* Mavzu bosilsa — to‘g‘ridan-to‘g‘ri mavzuning o‘zi ochiladi; ortga qaytganda shu soha ko‘rinadi */
+  const openTopic = (id, categoryId) => {
+    try { sessionStorage.setItem(RETURN_SOHA_KEY, categoryId || ''); } catch { /* ixtiyoriy */ }
+    onOpenLegacy?.(id);
+  };
+  const editTopic = (id, categoryId) => {
+    try { sessionStorage.setItem(RETURN_SOHA_KEY, categoryId || ''); } catch { /* ixtiyoriy */ }
+    onEditTopic?.(id);
+  };
+  const removeTopic = async (id, title) => {
+    const ok = await onDeleteTopic?.(id, title);
+    if (ok) {
+      await supabase.from('course_programs').delete().eq('id', `legacy-${id}`); // bog‘langan kurs qatori (bo‘lsa)
+      catalog.reload();
+    }
+    return ok;
+  };
   const renameSoha = async (id, oldName, newName) => {
     const ok = await renameCategory?.(id, oldName, newName);
     if (ok) catalog.reload();
@@ -114,6 +134,7 @@ export default function CoursePlatform({ session, profile, categories, isAdmin, 
       if (!id) { try { id = new URLSearchParams(window.location.search).get('kurs'); } catch { /* ixtiyoriy */ } }
       let soha = null;
       try { soha = new URLSearchParams(window.location.search).get('soha'); } catch { /* ixtiyoriy */ }
+      try { const back = sessionStorage.getItem(RETURN_SOHA_KEY); sessionStorage.removeItem(RETURN_SOHA_KEY); if (back && !id) soha = back; } catch { /* ixtiyoriy */ }
       if (id) open(id); else if (soha) openSoha(soha);
     };
     consume();
@@ -133,8 +154,8 @@ export default function CoursePlatform({ session, profile, categories, isAdmin, 
     return (
       <SohaPage categoryId={view.categoryId} catalog={catalog} categories={categories} session={session} isAdmin={isAdmin}
         onBack={() => { goHome(); catalog.reload(); }}
-        onOpenTopic={(id) => open(id, view.categoryId)} onStart={(id) => startProgram(id, view.categoryId)}
-        onRenameCategory={renameSoha} onDeleteCategory={removeCategory} />
+        onRenameCategory={renameSoha} onDeleteCategory={removeCategory}
+        onEditTopic={onEditTopic ? editTopic : undefined} onDeleteTopic={onDeleteTopic ? removeTopic : undefined} onOpenCategoryTests={onOpenCategoryTests} onOpenLegacyTopic={openTopic} />
     );
   }
   if (view.programId) {
