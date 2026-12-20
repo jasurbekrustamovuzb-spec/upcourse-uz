@@ -65,8 +65,10 @@ export default function CourseBuilder({ programId, session, profile, categories,
       if (!p.data) { setError('Kurs topilmadi'); setLoading(false); return; }
       const d = p.data;
       setF({ title: d.title, subtitle: d.subtitle, description: d.description, category_id: d.category_id || '', level: d.level, language: d.language, accent: d.accent, audience: d.audience, pass_score: d.pass_score, certificate_enabled: d.certificate_enabled, outcomes: toList(d.outcomes).join('\n'), requirements: toList(d.requirements).join('\n'), status: d.status });
+      /* Modullar ko‘rsatilmaydi: barcha darslar bitta ro‘yxatga yig‘iladi (tartibi saqlanadi) */
       const tree = sortItems(m.data || [], i.data || []);
-      setMods(tree.length ? tree : [{ id: uid(), title: '1-modul', description: '', items: [] }]);
+      const first = tree[0];
+      setMods([{ id: first?.id || uid(), title: first?.title || '1-modul', description: '', items: tree.flatMap((x) => x.items) }]);
       setLoading(false);
     });
   }, [programId]);
@@ -212,7 +214,6 @@ export default function CourseBuilder({ programId, session, profile, categories,
             </div>
           ))}
           <div className="bd-add">
-            <button type="button" className="ch-pill" onClick={() => setMods([...mods, { id: uid(), title: `${mods.length + 1}-bo‘lim`, description: '', items: [] }])}><Plus size={14} /> Bo‘lim qo‘shish</button>
             <button type="button" className="ch-pill" onClick={fillFromCategory} title="Tanlangan sohadagi hamma tasdiqlangan mavzu darsga aylanadi"><Wand2 size={14} /> Sohadagi mavzularni qo‘shish</button>
           </div>
         </section>

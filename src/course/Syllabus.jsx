@@ -16,6 +16,28 @@ export default function Syllabus({ modules, progress = {}, activeId, onPick, loc
   const [open, setOpen] = useState(() => new Set(openAll ? modules.map((m) => m.id) : [activeModule || modules[0]?.id].filter(Boolean)));
   const toggle = (id) => setOpen((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
+  const renderItem = (item) => {
+    const locked = lockedIds?.has(item.id);
+    const Tag = onPick ? 'button' : 'div';
+    return (
+      <li key={item.id}>
+        <Tag className={`cp-item${item.id === activeId ? ' active' : ''}`} {...(onPick ? { type: 'button', onClick: () => onPick(item), 'aria-current': item.id === activeId ? 'true' : undefined } : {})}>
+          {locked ? <Lock size={18} style={{ opacity: 0.6 }} aria-label="Qulflangan" /> : itemIcon(item, progress[item.id]?.completed)}
+          <span className="t">
+            {item.title}
+            {item.kind !== 'lesson' && <span className="cp-tag" style={{ marginLeft: 8 }}>{item.kind === 'exam' ? 'Imtihon' : 'Test'}</span>}
+          </span>
+          <span className="m">
+            {typeof progress[item.id]?.best_score === 'number' ? `${progress[item.id].best_score}% · ` : ''}{item.duration_min} daq
+          </span>
+        </Tag>
+      </li>
+    );
+  };
+
+  /* Bitta modul bo‘lsa — modul sarlavhasisiz, oddiy ro‘yxat */
+  if (modules.length === 1) return <ol className="cp-flat" style={{ margin: 0, padding: 0, listStyle: 'none' }}>{modules[0].items.map(renderItem)}</ol>;
+
   return (
     <div>
       {modules.map((m, index) => {
