@@ -1055,18 +1055,26 @@ function makeBatchedLookup(table, idColumn, extraFilter, pickValue, orderColumn,
   let pending = new Set();
   let scheduled = false;
 
-  function notify(id, value) {
-    cache[id] = value;
-    if (options.storageKey && value) {
+  /* localStorage'ga bir nechta muallifni bitta yozuv bilan, bo‘sh vaqtda saqlaymiz (har biri uchun alohida emas) */
+  function persist(entries) {
+    if (!options.storageKey) return;
+    const run = () => {
       try {
         const saved = JSON.parse(localStorage.getItem(options.storageKey) || '{}');
         Object.entries(saved).forEach(([savedId, entry]) => {
           if (!entry || Date.now() - entry.savedAt > options.maxAge) delete saved[savedId];
         });
-        saved[id] = { value, savedAt: Date.now() };
+        entries.forEach(([entryId, entryValue]) => { if (entryValue) saved[entryId] = { value: entryValue, savedAt: Date.now() }; });
         localStorage.setItem(options.storageKey, JSON.stringify(saved));
       } catch { /* In-memory cache still works. */ }
-    }
+    };
+    if (typeof window !== 'undefined' && window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 2000 });
+    else setTimeout(run, 0);
+  }
+
+  function notify(id, value, skipPersist) {
+    cache[id] = value;
+    if (!skipPersist && value) persist([[id, value]]);
     (listeners[id] || new Set()).forEach((fn) => fn(value));
   }
 
@@ -1083,7 +1091,8 @@ function makeBatchedLookup(table, idColumn, extraFilter, pickValue, orderColumn,
         const id = r[idColumn];
         if (byId[id] === undefined) byId[id] = pickValue(r);
       });
-      ids.forEach((id) => notify(id, byId[id] !== undefined ? byId[id] : null));
+      ids.forEach((id) => notify(id, byId[id] !== undefined ? byId[id] : null, true));
+      persist(ids.map((id) => [id, byId[id]]));
     } catch (e) {
       ids.forEach((id) => notify(id, null));
     }
@@ -1152,7 +1161,8 @@ export function AuthorLine({ authorId, className, style, check = false }) {
   const badge = useAuthorBadge(authorId);
   // The saved author string is a historical full name and can be stale.
   // Show a creator line only when we have the current profile username.
-  if (!username) return null;
+  /* Muallif nomi hali kelmagan bo‘lsa, joyini band qilib turamiz — aks holda karta keyin cho‘zilib, sahifa sakraydi */
+  if (!username) return authorId && username === undefined ? <div className={className || 'text-xs mt-1.5'} style={{ minHeight: 18, ...style }} aria-hidden="true" /> : null;
   return (
     <div className={className || 'text-xs mt-1.5'} style={{ ...fontBody, color: C.inkSoft, ...style }}>
       Tuzuvchi:{' '}
@@ -2137,10 +2147,11 @@ export function PinnedAddButton({ icon: Icon, label, onClick, hideOnMobile = fal
   const { theme } = useContext(ThemeContext);
   const kind = Icon === BookOpen ? 'course' : 'test';
   const tone = getBrowseTone(kind, theme);
+  const vivid = Icon === ListChecks; /* Testlar bo‘limi tugmasi: to‘q, ajralib turuvchi rang */
   return (
     <div className={`pointer-events-none fixed right-3 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-30 md:bottom-5${hideOnMobile ? ' max-md:hidden' : ''}`}>
-      <button type="button" onClick={onClick} aria-label={label} title={label} className="pointer-events-auto inline-flex h-12 items-center gap-2.5 rounded-xl border px-4 text-xs font-semibold transition-colors hover:brightness-105 focus-visible:outline focus-visible:outline-2" style={{ ...fontBody, color: tone.color, background: tone.soft, borderColor: tone.line, outlineColor: C.gold, boxShadow: theme === 'dark' ? '0 5px 14px rgba(0,0,0,.18)' : '0 4px 12px rgba(31,61,43,.10)' }}>
-        <span className="relative inline-flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: theme === 'dark' ? '#25352B' : '#FFFFFF', color: tone.color }}><Icon size={15} /><Plus size={9} className="absolute -right-0.5 -top-0.5 rounded-full" style={{ background: tone.soft, color: tone.color }} /></span>
+      <button type="button" onClick={onClick} aria-label={label} title={label} className="pointer-events-auto inline-flex h-12 items-center gap-2.5 rounded-xl border px-4 text-xs font-semibold transition-colors hover:brightness-105 focus-visible:outline focus-visible:outline-2" style={vivid ? { ...fontBody, color: '#FFFFFF', background: theme === 'dark' ? 'linear-gradient(135deg, #E08A63, #C25E3C)' : 'linear-gradient(135deg, #F0956B, #D2623D)', borderColor: 'transparent', outlineColor: C.gold, boxShadow: theme === 'dark' ? '0 6px 18px rgba(194,94,60,.35)' : '0 6px 16px rgba(210,98,61,.38)' } : { ...fontBody, color: tone.color, background: tone.soft, borderColor: tone.line, outlineColor: C.gold, boxShadow: theme === 'dark' ? '0 5px 14px rgba(0,0,0,.18)' : '0 4px 12px rgba(31,61,43,.10)' }}>
+        <span className="relative inline-flex h-7 w-7 items-center justify-center rounded-lg" style={vivid ? { background: 'rgba(255,255,255,.22)', color: '#FFFFFF' } : { background: theme === 'dark' ? '#25352B' : '#FFFFFF', color: tone.color }}><Icon size={15} /><Plus size={9} className="absolute -right-0.5 -top-0.5 rounded-full" style={vivid ? { background: '#FFFFFF', color: '#C25E3C' } : { background: tone.soft, color: tone.color }} /></span>
         {label}
       </button>
     </div>

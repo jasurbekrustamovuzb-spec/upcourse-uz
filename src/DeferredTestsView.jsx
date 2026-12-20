@@ -1457,7 +1457,7 @@ export function TestsView({ tests, testsLoading, testsLoadError, onRetryTests, c
   if (!categoryId) {
     return (
       <div>
-        <PinnedAddButton icon={ListChecks} label="Test yaratish" onClick={() => onGoToCommunity('testlar')} />
+        <PinnedAddButton icon={ListChecks} label="Test tuzish" onClick={() => onGoToCommunity('testlar')} />
         <button
           onClick={goLive}
           className="w-full flex items-center gap-3 px-4 py-3 mb-2.5 rounded-2xl text-left transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2"
@@ -1637,7 +1637,7 @@ export function TestsView({ tests, testsLoading, testsLoadError, onRetryTests, c
         <ArrowLeft size={15} /> Barcha sohalar
       </button>
       <SectionHeading eyebrow={`${inCategory.length} ta test`} title={activeCategory ? activeCategory.name : 'Testlar'} />
-      <PinnedAddButton icon={ListChecks} label="Test yaratish" onClick={() => onGoToCommunity('testlar', activeCategory ? activeCategory.name : '')} />
+      <PinnedAddButton icon={ListChecks} label="Test tuzish" onClick={() => onGoToCommunity('testlar', activeCategory ? activeCategory.name : '')} />
       {testsLoading && !tests.length ? (
         <SectionLoading label="Testlar yuklanmoqda…" />
       ) : testsLoadError && !tests.length ? (
