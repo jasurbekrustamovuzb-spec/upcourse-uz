@@ -32,7 +32,6 @@ export default async function handler(req, res) {
     const request = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(45000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: instruction }] },
         contents: [{ role: 'user', parts: [{ text: JSON.stringify({ question, source: source.map((s,i) => ({i,s})), student }) }] }],
@@ -51,9 +50,14 @@ export default async function handler(req, res) {
         }
       })
     };
-    const generate = model => fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-      ...request, signal: AbortSignal.timeout(45000)
-    });
+    const deadline = AbortSignal.timeout(35000);
+    const generate = model => {
+      const body = JSON.parse(request.body);
+      if (model.startsWith('gemini-3')) body.generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
+      return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+        ...request, body: JSON.stringify(body), signal: deadline
+      });
+    };
     let response = await generate(preferred);
     if (response.status === 404 && preferred !== 'gemini-3.8-flash') {
       response = await generate('gemini-3.8-flash');
