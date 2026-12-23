@@ -45,7 +45,7 @@
 .ex-pagination{justify-content:center}
 .exam-ui .active,.exam-ui .ex-primary{background:#315ec9;color:white;border-color:#315ec9}
 .exam-ui .ex-primary{display:block;width:100%;font-weight:700;padding:13px;margin:18px 0 0;border-radius:13px}
-.ex-stage-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:18px 0 10px}
+.ex-stage-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:18px 0 10px}
 .ex-stage-nav button{padding:8px 2px;display:flex;align-items:center;flex-direction:column;gap:4px}
 .ex-stage-nav b{font-size:16px}.ex-stage-nav small{font-size:11px;line-height:1.2}
 .ex-work{margin-top:8px}.ex-work h2:first-child{margin-top:0}
