@@ -40,6 +40,7 @@ function MarkText({ text, marks = [], onPick, allowSingle = false }) {
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
   const [preview,setPreview] = useState(null);
+  const [charPreview,setCharPreview] = useState(null);
   useEffect(() => {
     const el = root.current;
     if (!el || !pickRef.current) return;
@@ -56,10 +57,24 @@ function MarkText({ text, marks = [], onPick, allowSingle = false }) {
       return near && el.contains(near) ? Number(near.dataset.exWord) : null;
     };
     const show = (a,b) => { if (a != null && b != null) setPreview([Math.min(a,b),Math.max(a,b)]); };
+    const charAt = (x,y) => {
+      const caret = document.caretRangeFromPoint?.(x,y);
+      const span = caret?.startContainer?.parentElement?.closest('[data-ex-offset]');
+      if (span && el.contains(span)) {
+        const range = document.createRange();
+        range.selectNodeContents(span);
+        try { range.setEnd(caret.startContainer,caret.startOffset); } catch { return null; }
+        return Number(span.dataset.exOffset)+range.toString().length;
+      }
+      const i = point(x,y), word = i == null ? null : el.querySelector('[data-ex-word="'+i+'"]');
+      if (!word) return null;
+      const rect=word.getBoundingClientRect();
+      return Number(word.dataset.exOffset)+(x > rect.left+rect.width/2 ? word.textContent.length : 0);
+    };
     const commit = (a,b) => {
       if (a == null || b == null) return;
       pickRef.current?.(Math.min(a,b),Math.max(a,b));
-      anchor = null; setPreview(null);
+      anchor = null; setPreview(null); setCharPreview(null);
     };
     const clear = () => { if (timer != null) clearTimeout(timer); timer = null; };
     const touchStart = e => {
@@ -69,8 +84,13 @@ function MarkText({ text, marks = [], onPick, allowSingle = false }) {
       if (i == null) return;
       const now = Date.now();
       const double = lastTap && now-lastTap.time < 450 && Math.hypot(t.clientX-lastTap.x,t.clientY-lastTap.y) < 35;
-      drag = { start:i, end:i, x:t.clientX, y:t.clientY, active:!!double };
-      if (double) {
+      const word = el.querySelector('[data-ex-word="'+i+'"]');
+      const rect = word?.getBoundingClientRect();
+      const passage = el.getBoundingClientRect();
+      const edge = rect && (Math.abs(t.clientX-rect.left) <= 12 || Math.abs(t.clientX-rect.right) <= 12 ||
+        t.clientX-passage.left <= 18 || passage.right-t.clientX <= 18);
+      drag = { start:i, end:i, x:t.clientX, y:t.clientY, charStart:charAt(t.clientX,t.clientY), active:!!(double || edge) };
+      if (double || edge) {
         if (e.cancelable) e.preventDefault();
         show(i,i);
       } else {
@@ -85,12 +105,17 @@ function MarkText({ text, marks = [], onPick, allowSingle = false }) {
       if (!drag || !e.touches.length) return;
       const t = e.touches[0];
       if (!drag.active) {
-        if (Math.hypot(t.clientX-drag.x,t.clientY-drag.y) > 10) clear();
-        return;
+        const dx=Math.abs(t.clientX-drag.x), dy=Math.abs(t.clientY-drag.y);
+        if (dx > 5 && dx > dy) { clear(); drag.active=true; }
+        else { if (dy > 10) clear(); return; }
       }
       if (e.cancelable) e.preventDefault();
       const i = point(t.clientX,t.clientY);
       if (i != null) { drag.end = i; show(drag.start,i); }
+      if (drag.charStart != null) {
+        const end=charAt(t.clientX,t.clientY);
+        if (end != null) setCharPreview([Math.min(drag.charStart,end),Math.max(drag.charStart,end)]);
+      }
     };
     const touchEnd = e => {
       clear();
@@ -99,6 +124,13 @@ function MarkText({ text, marks = [], onPick, allowSingle = false }) {
       if (d.active) {
         if (e.cancelable) e.preventDefault();
         lastTap = null;
+        if (allowSingle && d.charStart != null) {
+          const t=e.changedTouches[0], end=t ? charAt(t.clientX,t.clientY) : null;
+          if (end != null && end !== d.charStart) {
+            pickRef.current?.(Math.min(d.start,d.end),Math.max(d.start,d.end),Math.min(d.charStart,end),Math.max(d.charStart,end));
+            anchor=null;setPreview(null);setCharPreview(null);return;
+          }
+        }
         if (d.start !== d.end || allowSingle) commit(d.start,d.end);
         else { anchor = d.start; show(anchor,anchor); }
       } else {
@@ -109,23 +141,30 @@ function MarkText({ text, marks = [], onPick, allowSingle = false }) {
         else { anchor = d.start; show(anchor,anchor); }
       }
     };
-    const cancel = () => { clear(); drag = null; setPreview(null); };
+    const cancel = () => { clear(); drag = null; setPreview(null); setCharPreview(null); };
     const mouseDown = e => {
       if (e.pointerType !== 'mouse' || e.button !== 0) return;
       const i = point(e.clientX,e.clientY);
       if (i == null) return;
-      e.preventDefault(); drag = {start:i,end:i};
+      e.preventDefault(); drag = {start:i,end:i,charStart:charAt(e.clientX,e.clientY)};
       el.setPointerCapture?.(e.pointerId);
     };
     const mouseMove = e => {
       if (e.pointerType !== 'mouse' || !drag) return;
       const i = point(e.clientX,e.clientY);
       if (i != null) { drag.end = i; show(drag.start,i); }
+      const end=charAt(e.clientX,e.clientY);
+      if (drag.charStart != null && end != null) setCharPreview([Math.min(drag.charStart,end),Math.max(drag.charStart,end)]);
     };
     const mouseUp = e => {
       if (e.pointerType !== 'mouse' || !drag) return;
       const d = drag; drag = null;
       const i = point(e.clientX,e.clientY) ?? d.end;
+      const end=charAt(e.clientX,e.clientY);
+      if (allowSingle && d.charStart != null && end != null && end !== d.charStart) {
+        pickRef.current?.(Math.min(d.start,i),Math.max(d.start,i),Math.min(d.charStart,end),Math.max(d.charStart,end));
+        anchor=null;setPreview(null);setCharPreview(null);return;
+      }
       if (i !== d.start) commit(d.start,i);
       else if (anchor != null) commit(anchor,i);
       else { anchor = i; show(i,i); }
@@ -148,15 +187,21 @@ function MarkText({ text, marks = [], onPick, allowSingle = false }) {
     };
   },[text,!!onPick,allowSingle]);
   const tokens = text.match(/\S+|\s+/g) || [];
-  let index = -1;
+  let index = -1, offset = 0;
   return <div ref={root} className={'ex-passage' + (onPick ? ' ex-selectable' : '')}>
     {tokens.map((t,k) => {
+      const start=offset; offset+=t.length;
       if (/^\s+$/.test(t)) return <React.Fragment key={k}>{t}</React.Fragment>;
       const i = ++index;
-      const m = marks.find(x => i >= x.from && i <= x.to);
-      const active = preview && i >= preview[0] && i <= preview[1];
-      return <span key={k} data-ex-word={i} className={(m ? 'ex-highlight ex-' + m.color : '') + (active ? ' ex-dragging' : '')}
-        style={m ? { animationDelay: (i-m.from)*22 + 'ms' } : undefined}>{t}</span>;
+      const wordMark = marks.find(x => x.fromChar == null && i >= x.from && i <= x.to);
+      const pieces = Array.from({length:t.length},(_,j) => {
+        const pos=start+j;
+        const m=marks.find(x => x.fromChar != null && pos >= x.fromChar && pos < x.toChar);
+        const active=charPreview ? pos >= charPreview[0] && pos < charPreview[1] : preview && i >= preview[0] && i <= preview[1];
+        return <React.Fragment key={j}><span className={active ? 'ex-dragging' : m ? 'ex-highlight ex-'+m.color : undefined}>{t[j]}</span></React.Fragment>;
+      });
+      return <span key={k} data-ex-word={i} data-ex-offset={start} className={wordMark ? 'ex-highlight ex-' + wordMark.color : undefined}
+        style={wordMark ? { animationDelay: (i-wordMark.from)*22 + 'ms' } : undefined}>{pieces}</span>;
     })}
   </div>;
 }
@@ -173,7 +218,7 @@ function Read({ q, patch, next }) {
     return () => clearInterval(t);
   },[running]);
   useEffect(() => { if (seconds === 0) setRunning(false); },[seconds]);
-  const highlight = color => { patch({ marks: [{from:selection[0],to:selection[1],color}, ...(q.marks || [])] }); setSelection(null); };
+  const highlight = color => { patch({ marks: [{from:selection[0],to:selection[1],fromChar:selection[2],toChar:selection[3],color}, ...(q.marks || [])] }); setSelection(null); };
   return <>
     <h2>{q.q}</h2>
     <div className="ex-toolbar">
@@ -185,11 +230,11 @@ function Read({ q, patch, next }) {
     </div>
     {editing ? <><textarea rows={12} value={draft} onChange={e => setDraft(e.target.value)} />
       <button className="ex-primary" disabled={!draft.trim()} onClick={() => { patch({a:draft.trim(),marks:[],completed:0,mastered:false,best:0}); setEditing(false); }}>Saqlash</button></> :
-      <div className="ex-paper" style={{fontSize:size}}><MarkText text={q.a} marks={selection ? [{from:selection[0],to:selection[1],color:'sel'}, ...(q.marks || [])] : q.marks} allowSingle onPick={(a,b) => setSelection([a,b])} /></div>}
-    {!editing && <p className="ex-muted">So‘zni bosib ushlab suring yoki ikki marta bosib suring. Ikki chekka so‘zni bosish ham mumkin.</p>}
+      <div className="ex-paper" style={{fontSize:size}}><MarkText text={q.a} marks={selection ? [{from:selection[0],to:selection[1],fromChar:selection[2],toChar:selection[3],color:'sel'}, ...(q.marks || [])] : q.marks} allowSingle onPick={(a,b,c,d) => setSelection([a,b,c,d])} /></div>}
+    {!editing && <p className="ex-muted">Matn chetidan darhol suring. Ikki marta bosib surish ham mumkin.</p>}
     {selection && <div className="ex-toolbar ex-selection-tools">
       {['yellow','green','pink'].map(c => <button key={c} className={'ex-color ex-'+c} aria-label={{yellow:'Sariq',green:'Yashil',pink:'Pushti'}[c]} onClick={() => highlight(c)} />)}
-      <button onClick={() => { setNote(words(q.a).slice(selection[0],selection[1]+1).join(' ')); setSelection(null); }}>Qaydga</button>
+      <button onClick={() => { setNote(selection[2] != null ? q.a.slice(selection[2],selection[3]) : words(q.a).slice(selection[0],selection[1]+1).join(' ')); setSelection(null); }}>Qaydga</button>
       <button onClick={() => setSelection(null)}>Yopish</button>
     </div>}
     <details className="ex-details"><summary>Qaydlarim ({q.notes?.length || 0})</summary>
