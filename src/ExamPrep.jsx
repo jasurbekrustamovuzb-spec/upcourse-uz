@@ -1,168 +1,260 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from './supabaseClient';
-import { words, range, sentences, localParts, parseQuestions, compare, fromAI } from './examLogic.js';
+import { words, range, makeParts, compare, fromAI } from './examLogic';
+import seeds from './falsafaQuestions.json';
 import './exam.css';
 
-const KEY = 'upc_exam_v1';
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+const KEY = 'upc_exam_v2';
 const STAGES = ['O‘qish', 'Matndan topish', 'Test', 'Yozish', 'Imtihon'];
-const stars = (s = 0) => '★'.repeat(s >= 9 ? 3 : s >= 7 ? 2 : s >= 5 ? 1 : 0).padEnd(3, '☆');
-const today = () => new Date().toLocaleDateString('sv');
-const percent = (l) => l.length ? Math.round(l.reduce((a, q) => a + (q.best >= 8 ? 5 : q.stage || 0), 0) / (l.length * 5) * 100) : 0;
-const ai = async (body) => {
-  const { data, error } = await supabase.functions.invoke('exam-ai', { body });
-  if (error || data?.error) throw new Error('ai');
-  return data;
-};
-
-// Barmoq bilan surib yoki birinchi va oxirgi so‘zni bosib belgilash
-function Words({ text, marks, onPick }) {
-  const [a, setA] = useState(null);
-  const at = (e) => { const i = document.elementFromPoint(e.clientX, e.clientY)?.dataset?.w; return i == null ? null : +i; };
-  const done = (x, y) => { setA(null); onPick(Math.min(x, y), Math.max(x, y)); };
-  return (
-    <p className="ex-text"
-      onPointerDown={(e) => { const i = at(e); if (i == null) return; e.target.releasePointerCapture?.(e.pointerId); if (a != null) done(a, i); else setA(i); }}
-      onPointerUp={(e) => { const i = at(e); if (a != null && i != null && i !== a) done(a, i); }}>
-      {words(text).map((w, i) => {
-        const m = marks.find((m) => i >= m.from && i <= m.to);
-        return <span key={`${i}-${m?.color || ''}`} data-w={i} className={`${m ? 'ex-mark ex-' + m.color : ''} ${a === i ? 'ex-start' : ''}`} style={m ? { animationDelay: `${(i - m.from) * 45}ms` } : undefined}>{w} </span>;
-      })}
-    </p>
-  );
+const dateKey = (d = new Date()) => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+const stars = n => n >= 9 ? 3 : n >= 8 ? 2 : n >= 5 ? 1 : 0;
+const starText = n => '★'.repeat(stars(n || 0)) + '☆'.repeat(3-stars(n || 0));
+const progress = list => list.length ? Math.round(100 * list.reduce((n,q) => n + (q.mastered ? 5 : q.completed || 0), 0) / (5*list.length)) : 0;
+function load() {
+  let old = [];
+  try { old = JSON.parse(localStorage.getItem(KEY) || 'null') || JSON.parse(localStorage.getItem('upc_exam_v1') || '[]'); } catch {}
+  if (!Array.isArray(old)) old = [];
+  const list = seeds.map(s => {
+    const prior = old.find(x => x.id === s.id || (x.q === s.q && x.a === s.a));
+    return { ...s, ...prior, id: s.id, number: s.number, completed: prior?.completed ?? prior?.stage ?? 0, mastered: !!(prior?.mastered || prior?.best >= 8) };
+  });
+  for (const x of old) if (x.q && x.a && !list.some(s => s.id === x.id || (s.q === x.q && s.a === x.a))) list.push({ ...x, completed: x.completed ?? x.stage ?? 0, mastered: !!(x.mastered || x.best >= 8) });
+  return list;
 }
-
-function Read({ q, save, next }) {
-  const [sel, setSel] = useState(null), [left, setLeft] = useState(null), [size, setSize] = useState(18), [edit, setEdit] = useState(null);
-  useEffect(() => { if (left > 0) { const t = setTimeout(() => setLeft(left - 1), 1000); return () => clearTimeout(t); } }, [left]);
-  const marks = q.marks || [];
-  const mark = (color) => { save({ marks: [{ from: sel[0], to: sel[1], color }, ...marks] }); setSel(null); };
-  const note = (t) => { save({ notes: [...(q.notes || []), t] }); setSel(null); };
-  if (edit != null) return <><textarea rows="14" value={edit} onChange={(e) => setEdit(e.target.value)} /><button className="ex-go" onClick={() => { if (edit.trim()) save({ a: edit.trim(), marks: [], parts: null, stage: 0 }); setEdit(null); }}>Saqlash</button></>;
+function MarkText({ text, marks = [], onPick }) {
+  const start = useRef(null);
+  const [anchor, setAnchor] = useState(null);
+  const tokens = text.match(/\S+|\s+/g) || [];
+  let index = -1;
+  const point = e => {
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-ex-word]');
+    return el && e.currentTarget.contains(el) ? Number(el.dataset.exWord) : null;
+  };
+  return <div className={'ex-passage' + (onPick ? ' ex-selectable' : '')}
+    onPointerDown={onPick ? e => { start.current = point(e); } : undefined}
+    onPointerCancel={() => { start.current = null; }}
+    onPointerUp={onPick ? e => {
+      const end = point(e), first = start.current;
+      start.current = null;
+      if (end == null || first == null) return;
+      if (end !== first) { onPick(Math.min(first,end), Math.max(first,end)); setAnchor(null); }
+      else if (anchor != null) { onPick(Math.min(anchor,end), Math.max(anchor,end)); setAnchor(null); }
+      else setAnchor(end);
+    } : undefined}>
+    {tokens.map((t,k) => {
+      if (/^\s+$/.test(t)) return <React.Fragment key={k}>{t}</React.Fragment>;
+      const i = ++index;
+      const m = marks.find(x => i >= x.from && i <= x.to);
+      return <span key={k} data-ex-word={i} className={(m ? 'ex-highlight ex-' + m.color : '') + (anchor === i ? ' ex-anchor' : '')}
+        style={m ? { animationDelay: (i-m.from)*22 + 'ms' } : undefined}>{t}</span>;
+    })}
+  </div>;
+}
+function Read({ q, patch, next }) {
+  const [selection,setSelection] = useState(null), [size,setSize] = useState(q.fontSize || 18);
+  const [seconds,setSeconds] = useState(null), [running,setRunning] = useState(false);
+  const [editing,setEditing] = useState(false), [draft,setDraft] = useState(q.a);
+  const [note,setNote] = useState('');
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setSeconds(s => Math.max(0,s-1)),1000);
+    return () => clearInterval(t);
+  },[running]);
+  useEffect(() => { if (seconds === 0) setRunning(false); },[seconds]);
+  const highlight = color => { patch({ marks: [{from:selection[0],to:selection[1],color}, ...(q.marks || [])] }); setSelection(null); };
   return <>
-    <div className="ex-tools">
-      {[2, 3, 5].map((m) => <button key={m} onClick={() => setLeft(m * 60)}>{m} daq</button>)}
-      {left != null && <b>{left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Vaqt tugadi'}</b>}
-      <button onClick={() => setSize(size >= 24 ? 16 : size + 2)}>Aa</button>
-      <button onClick={() => setEdit(q.a)}>Tahrirlash</button>
+    <h2>{q.q}</h2>
+    <div className="ex-toolbar">
+      {[2,3,5].map(m => <button key={m} onClick={() => { setSeconds(m*60); setRunning(true); }}>{m} daq</button>)}
+      {seconds != null && <button onClick={() => setRunning(!running)}>{String(Math.floor(seconds/60)).padStart(2,'0')}:{String(seconds%60).padStart(2,'0')} {running ? 'Ⅱ' : '▶'}</button>}
+      <button aria-label="Shriftni kichraytirish" onClick={() => { const n=Math.max(14,size-2); setSize(n); patch({fontSize:n}); }}>A−</button>
+      <button aria-label="Shriftni kattalashtirish" onClick={() => { const n=Math.min(30,size+2); setSize(n); patch({fontSize:n}); }}>A+</button>
+      <button onClick={() => setEditing(!editing)}>Tahrirlash</button>
     </div>
-    <div style={{ fontSize: size }}><Words text={q.a} marks={sel ? [{ from: sel[0], to: sel[1], color: 'sel' }, ...marks] : marks} onPick={(x, y) => setSel([x, y])} /></div>
-    {sel && <div className="ex-tools ex-float">
-      {['yellow', 'green', 'pink'].map((c) => <button key={c} aria-label={c} className={`ex-dot ex-${c}`} onClick={() => mark(c)} />)}
-      <button onClick={() => note(words(q.a).slice(sel[0], sel[1] + 1).join(' '))}>Qaydga</button>
-      <button onClick={() => note(`${q.q}\n${q.a}`)}>Savol va matn qaydga</button>
-      <button onClick={() => setSel(null)}>Yopish</button>
+    {editing ? <><textarea rows={12} value={draft} onChange={e => setDraft(e.target.value)} />
+      <button className="ex-primary" disabled={!draft.trim()} onClick={() => { patch({a:draft.trim(),marks:[],completed:0,mastered:false,best:0}); setEditing(false); }}>Saqlash</button></> :
+      <div className="ex-paper" style={{fontSize:size}}><MarkText text={q.a} marks={q.marks} onPick={(a,b) => setSelection([a,b])} /></div>}
+    {!editing && <p className="ex-muted">Belgilash uchun so‘zdan so‘zga suring yoki ikki chekka so‘zni bosing.</p>}
+    {selection && <div className="ex-toolbar">
+      {['yellow','green','pink'].map(c => <button key={c} className={'ex-color ex-'+c} aria-label={{yellow:'Sariq',green:'Yashil',pink:'Pushti'}[c]} onClick={() => highlight(c)} />)}
+      <button onClick={() => { setNote(words(q.a).slice(selection[0],selection[1]+1).join(' ')); setSelection(null); }}>Qaydga</button>
+      <button onClick={() => setSelection(null)}>Yopish</button>
     </div>}
-    {!!q.notes?.length && <details><summary>Qaydlarim ({q.notes.length})</summary>{q.notes.map((n, i) => <p key={i} className="ex-note">{n}</p>)}</details>}
-    <button className="ex-go" onClick={next}>O‘qib bo‘ldim</button>
+    <details className="ex-details"><summary>Qaydlarim ({q.notes?.length || 0})</summary>
+      <textarea rows={3} value={note} onChange={e => setNote(e.target.value)} placeholder="Qayd yozing" />
+      <button disabled={!note.trim()} onClick={() => { patch({notes:[...(q.notes || []),note.trim()]}); setNote(''); }}>Qaydni saqlash</button>
+      {(q.notes || []).map((n,i) => <p key={i} className="ex-note">{n} <button onClick={() => patch({notes:q.notes.filter((_,j) => j !== i)})}>O‘chirish</button></p>)}
+    </details>
+    {!editing && <button className="ex-primary" onClick={next}>O‘qib bo‘ldim →</button>}
   </>;
 }
-
-function Find({ q, parts, next }) {
-  const [n, setN] = useState(0), [marks, setMarks] = useState(null);
-  const p = parts[n], target = range(q.a, p.quote);
-  const pick = (from, to) => {
-    if (marks) return;
-    const overlap = Math.max(0, Math.min(to, target[1]) - Math.max(from, target[0]) + 1);
-    const ok = overlap / (Math.max(to, target[1]) - Math.min(from, target[0]) + 1) >= 0.7;
-    setMarks(ok ? [{ from, to, color: 'green' }] : [{ from: target[0], to: target[1], color: 'green' }, { from, to, color: 'red' }]);
-  };
-  // red ustun turishi uchun teskari tartib
+function Find({q,parts,next}) {
+  const [n,setN] = useState(0), [feedback,setFeedback] = useState(null);
+  const p = parts[n], target = range(q.a,p.quote);
+  function pick(a,b) {
+    if (feedback || !target) return;
+    const overlap = Math.max(0,Math.min(b,target[1])-Math.max(a,target[0])+1);
+    const ok = overlap/(Math.max(b,target[1])-Math.min(a,target[0])+1) >= .7;
+    setFeedback({ok, marks:ok ? [{from:a,to:b,color:'green'}] : [
+      {from:target[0],to:target[1],color:'green'}, {from:a,to:b,color:'red'}]});
+  }
   return <>
-    <h3>{p.q}</h3><small>{n + 1}/{parts.length}. Barmoqni yurgizing yoki birinchi va oxirgi so‘zni bosing.</small>
-    <Words text={q.a} marks={marks ? [...marks].reverse() : []} onPick={pick} />
-    {marks && <button className="ex-go" onClick={() => { setMarks(null); n + 1 < parts.length ? setN(n + 1) : next(); }}>Davom etish</button>}
+    <div className="ex-counter">Parcha {n+1} / {parts.length}</div>
+    <h2>Matndan mos parchani toping</h2>
+    <p className="ex-task">«{p.prompt || p.quote.slice(0,20)}…» fikri qayerda? To‘liq gapni belgilang.</p>
+    <div className="ex-paper"><MarkText text={q.a} marks={feedback?.marks || []} onPick={pick} /></div>
+    {feedback && <><p className="ex-note">{feedback.ok ? 'To‘g‘ri! Gapni topdingiz.' : 'Yashil rangda kerakli parcha ko‘rsatildi.'}</p>
+      <button className="ex-primary" onClick={() => { setFeedback(null); n+1 < parts.length ? setN(n+1) : next(); }}>Davom etish →</button></>}
+    {!feedback && <p className="ex-muted">Ikki chekka so‘zni bosing yoki barmoq bilan suring.</p>}
   </>;
 }
-
-function Quiz({ parts, next }) {
-  const [list] = useState(() => parts.map((p) => ({ ...p, opts: [p.quote, ...parts.map((x) => x.quote).filter((x) => x !== p.quote).sort(() => Math.random() - 0.5).slice(0, 2)].sort(() => Math.random() - 0.5) })));
-  const [queue, setQueue] = useState(list), [pick, setPick] = useState(null), [streak, setStreak] = useState(0);
+function Quiz({parts,next}) {
+  const [queue,setQueue] = useState(() => parts.map((p,i) => {
+    const alternatives = [...new Set(parts.map(x => x.answer))].filter(x => x !== p.answer);
+    const opts = [p.answer,...alternatives.slice(0,2)];
+    const shift = i % opts.length;
+    return {...p,opts:[...opts.slice(shift),...opts.slice(0,shift)]};
+  }));
+  const [pick,setPick] = useState(null), [streak,setStreak] = useState(0);
   const p = queue[0];
-  const go = () => { const rest = pick === p.quote ? queue.slice(1) : [...queue.slice(1), p]; setPick(null); rest.length ? setQueue(rest) : next(); };
   return <>
-    <div className="ex-streak">🔥 {streak} ketma-ket <span>{queue.length} ta qoldi</span></div>
-    <h3>{p.q.replace('matndan to‘liq belgilang', 'davomini tanlang')}</h3>
-    {p.opts.map((o) => <button key={o} disabled={!!pick} className={`ex-opt ${pick && o === p.quote ? 'ok' : pick === o ? 'bad' : ''}`} onClick={() => { setPick(o); setStreak(o === p.quote ? streak + 1 : 0); }}>{o}</button>)}
-    {pick && <><p>{pick === p.quote ? 'To‘g‘ri, shunday davom eting!' : <>Matnda shunday: <mark>{p.quote}</mark> Bu savol yana qaytadi.</>}</p><button className="ex-go" onClick={go}>Davom etish</button></>}
+    <div className="ex-counter">🔥 {streak} ketma-ket · {queue.length} ta qoldi</div>
+    <h2>Gapni davom ettiring</h2><p className="ex-task">{p.prompt} …</p>
+    {p.opts.map(o => <button key={o} disabled={pick != null} className={'ex-option ' + (pick != null && o === p.answer ? 'ex-right' : pick === o ? 'ex-wrong' : '')}
+      onClick={() => {setPick(o);setStreak(o === p.answer ? streak+1 : 0);}}>{o}</button>)}
+    {pick != null && <><p className="ex-note">{pick === p.answer ? 'To‘g‘ri!' : 'To‘g‘ri javob: ' + p.answer}</p>
+      <button className="ex-primary" onClick={() => { const rest=pick === p.answer ? queue.slice(1) : [...queue.slice(1),p]; setPick(null); rest.length ? setQueue(rest) : next(); }}>Davom etish →</button></>}
   </>;
 }
-
-function Write({ q, final, onScore, next }) {
-  const [v, setV] = useState(''), [res, setRes] = useState(null), [busy, setBusy] = useState(false), [warn, setWarn] = useState('');
-  const check = async () => {
-    setBusy(true);
-    let r;
-    try { r = final ? fromAI(q.a, v, await ai({ mode: 'grade', question: q.q, sentences: sentences(q.a), student: v })) : compare(q.a, v); }
-    catch { r = compare(q.a, v); setWarn('AI ulanmadi (kirish yoki internetni tekshiring). Baho kalit so‘zlar bo‘yicha, mazmun tekshirilmadi.'); }
-    setRes(r); setBusy(false); if (final) onScore(r.score);
-  };
+function ShortWrite({parts,next}) {
+  const [n,setN] = useState(0), [value,setValue] = useState(''), [result,setResult] = useState(null);
+  const p=parts[n];
   return <>
-    <h3>{q.q}</h3>
-    <textarea rows="9" value={v} disabled={!!res} onChange={(e) => setV(e.target.value)} placeholder="Matnga qaramay yozing" />
-    {!res ? <button className="ex-go" disabled={busy || v.trim().length < 15} onClick={check}>{busy ? 'Tekshirilmoqda…' : 'Tekshirish'}</button> : <>
-      <div className="ex-score">{res.score}/10 <span>{stars(res.score)}</span></div>
-      <p>{res.score >= 9 ? 'Ajoyib! Imtihon oluvchiga qo‘shimcha savol qolmadi.' : res.score >= 8 ? 'Zo‘r, o‘tdingiz. Sariq joylarni yana bir ko‘rib qo‘ying.' : res.score >= 5 ? 'Skelet bor, endi go‘sht qo‘shamiz: qizil gaplarni o‘qing.' : 'Hozircha mavzu qochib yuribdi. Yana bir o‘qib, tutib olamiz.'}</p>
-      {warn && <p className="ex-note">{warn}</p>}
-      <p className="ex-text">{res.list.map((x, i) => <span key={i} className={`ex-mark ex-${x.status === 'full' ? 'green' : x.status === 'partial' ? 'yellow' : 'red'}`} style={{ animationDelay: `${i * 250}ms` }}>{x.s} </span>)}</p>
-      {res.errors.map((e, i) => <p key={i} className="ex-note">Siz: «{e.student_quote}»<br />Matnda: <mark>{sentences(q.a)[e.i]}</mark></p>)}
-      {final && res.score < 8 && <button className="ex-go" onClick={() => { setRes(null); setV(''); }}>Qayta yozish</button>}
-      {(!final || res.score >= 8) && <button className="ex-go" onClick={next}>{final ? 'Keyingi bosqich ochildi' : 'Imtihonga o‘tish'}</button>}
+    <div className="ex-counter">Yozma mashq {n+1} / {parts.length}</div>
+    <h2>Davomini o‘zingiz yozing</h2><p className="ex-task">{p.prompt} …</p>
+    <textarea rows={4} value={value} disabled={!!result} onChange={e => setValue(e.target.value)} placeholder="Matnga qaramasdan yozing" />
+    {!result ? <button className="ex-primary" disabled={!value.trim()} onClick={() => setResult(compare(p.answer,value))}>Solishtirish</button> :
+      <><p className="ex-note">Manbadagi davom: <mark>{p.answer}</mark></p>
+      <p>Kalit so‘zlar bo‘yicha {result.score}/10. Mazmunni o‘zingiz ham solishtiring.</p>
+      <button className="ex-primary" onClick={() => { if (n+1 === parts.length) next(); else {setN(n+1);setValue('');setResult(null);} }}>Davom etish →</button></>}
+  </>;
+}
+async function grade(q,student) {
+  const { data:{session} } = await supabase.auth.getSession();
+  if (!session) throw new Error('login');
+  const r = await fetch('/api/exam-grade', {method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({question:q.q,text:q.a,student})});
+  if (!r.ok) throw new Error(r.status === 401 ? 'login' : 'ai');
+  return fromAI(q.a,student,await r.json());
+}
+function Final({q,finish}) {
+  const [value,setValue] = useState(''), [result,setResult] = useState(null), [busy,setBusy] = useState(false), [error,setError] = useState('');
+  async function check() {
+    setBusy(true);setError('');
+    try { const r=await grade(q,value);setResult(r);finish(r.score); }
+    catch(e) { setError(e.message === 'login' ? 'AI tekshiruvi uchun hisobga kiring.' : 'AI hozir javob bermadi. Qayta urinib ko‘ring.'); }
+    finally {setBusy(false);}
+  }
+  return <>
+    <h2>{q.q}</h2><p className="ex-muted">Imtihon sharoitida to‘liq javob yozing.</p>
+    <textarea rows={10} value={value} onChange={e => setValue(e.target.value)} disabled={!!result} placeholder="Ta’rif, asosiy fikrlar va misollarni yozing…" />
+    {!result && <button className="ex-primary" disabled={busy || value.trim().length < 15} onClick={check}>{busy ? 'Tekshirilmoqda…' : 'AI bilan tekshirish'}</button>}
+    {error && <p className="ex-note">{error}</p>}
+    {result && <>
+      <div className="ex-result">{result.score}/10 <span>{starText(result.score)}</span></div>
+      <p>{result.score >= 8 ? 'Ajoyib! Asosiy fikrlar yaxshi yoritilgan.' : 'Yashil bo‘lmagan gaplarni qayta ko‘rib, javobni boyiting.'}</p>
+      <div className="ex-paper">{result.list.map((x,i) => <span key={i} className={'ex-feedback ex-'+(x.status === 'full' ? 'green' : x.status === 'partial' ? 'yellow' : 'red')}>{x.s} </span>)}</div>
+      {result.errors.map((e,i) => <p key={i} className="ex-note">Siz: {e.student_quote}<br/>Manba: {result.list[e.i]?.s}</p>)}
+      <p className="ex-muted">AI bahosi taxminiy. Manba matni bilan solishtirib ko‘ring.</p>
+      <button onClick={() => {setResult(null);}}>Qayta yozish</button>
+      {result.score >= 8 && <button className="ex-primary" onClick={() => finish(result.score,true)}>Yakunlash</button>}
     </>}
   </>;
 }
-
 export default function ExamPrep() {
-  const [list, setList] = useState(load), [open, setOpen] = useState(false), [id, setId] = useState(null), [stage, setStage] = useState(0), [raw, setRaw] = useState(''), [busy, setBusy] = useState(false);
-  const top = useRef(null);
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { alert('Xotira to‘ldi, saqlanmadi.'); } }, [list]);
-  useEffect(() => { top.current?.scrollTo(0, 0); }, [id, stage]);
-  const q = list.find((x) => x.id === id);
-  const save = (patch) => setList((l) => l.map((x) => x.id === id ? { ...x, ...patch } : x));
-  const go = (s) => { save({ stage: Math.max(q.stage || 0, s) }); setStage(s); };
-  const add = () => {
-    const { items, total } = parseQuestions(raw);
-    if (!items.length) return alert('Savollar “1. Savol” yoki “### Savol” ko‘rinishida, javob keyingi qatordan bo‘lsin.');
-    alert(`${total} ta savol o‘qildi, ${items.length} ta mavzu qo‘shildi.`);
-    setList([...list, ...items.map((x, i) => ({ ...x, id: `${Date.now()}-${i}` }))]); setRaw('');
+  const [list,setList] = useState(load), [open,setOpen] = useState(false), [id,setId] = useState(null), [stage,setStage] = useState(0);
+  const [query,setQuery] = useState(''), [filter,setFilter] = useState('all'), [page,setPage] = useState(0), [notice,setNotice] = useState('');
+  const screen=useRef(null);
+  const [startDate] = useState(() => {
+    try {
+      const saved = localStorage.getItem('upc_exam_start');
+      if (saved) return saved;
+      const value = dateKey();
+      localStorage.setItem('upc_exam_start',value);
+      return value;
+    } catch { return dateKey(); }
+  });
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  },[open]);
+  useEffect(() => { try {localStorage.setItem(KEY,JSON.stringify(list));} catch {setNotice('Telefon xotirasi to‘ldi. Natijalar saqlanmadi.');} },[list]);
+  useEffect(() => {screen.current?.scrollTo(0,0);},[id,stage,open]);
+  useEffect(() => {
+    if (!open) return;
+    const fn=e => {if (e.key === 'Escape') {if (id) setId(null);else setOpen(false);}};
+    window.addEventListener('keydown',fn);return () => window.removeEventListener('keydown',fn);
+  },[open,id]);
+  const q=list.find(x => x.id === id);
+  const parts=useMemo(() => q ? makeParts(q.a) : [],[q?.a]);
+  const patch=changes => setList(l => l.map(x => x.id === id ? {...x,...changes} : x));
+  const go=s => {patch({completed:Math.max(q.completed || 0,s)});setStage(s);};
+  const choose=x => {setId(x.id);setStage(Math.min(x.completed || 0,4));};
+  const finish=(score,leave=false) => {
+    const reps=score >= 8 ? (q.reps || 0)+1 : 0;
+    const due=new Date();due.setDate(due.getDate()+([1,3,7,14][Math.min(Math.max(reps-1,0),3)]));
+    patch({best:Math.max(q.best || 0,score),mastered:score >= 8 || q.mastered,completed:score >= 8 ? 5 : 4,due:dateKey(due),reps});
+    if (leave) setId(null);
   };
-  const study = async () => {
-    if (!q.parts) {
-      setBusy(true);
-      let parts = [];
-      try { parts = (await ai({ mode: 'parts', question: q.q, text: q.a })).parts.filter((p) => p.q && p.quote && range(q.a, p.quote)); } catch { /* oddiy usul */ }
-      save({ parts: parts.length > 1 ? parts : localParts(q.a) }); setBusy(false);
-    }
-    go(1);
-  };
-  const due = (x) => x.best >= 8 && x.due <= today();
-  const daily = [...list.filter(due), ...list.filter((x) => !(x.best >= 8))].slice(0, 5);
-  const score = (s) => { const reps = s >= 8 ? (q.reps || 0) + 1 : 0; const d = new Date(); d.setDate(d.getDate() + ([1, 1, 3, 7][Math.min(reps, 3)])); save({ best: s >= 8 ? Math.max(s, q.best || 0) : s, reps, due: d.toLocaleDateString('sv'), stage: 4 }); };
-  const card = (x) => <button key={x.id} className={`ex-tile ${x.best >= 8 ? 'ok' : x.stage ? 'mid' : ''}`} onClick={() => { setId(x.id); setStage(0); }}><i>{list.indexOf(x) + 1}</i><span>{x.q}</span><em>{due(x) ? 'Takrorlang' : stars(x.best)}</em></button>;
-  return <>
-    <button className="ex ex-hero" onClick={() => setOpen(true)}>
-      <b>Yozma imtihon mashqi</b><span>{percent(list)}% tayyor</span>
-      <progress max="100" value={percent(list)} /><span>{list.length ? 'Davom etish' : 'Boshlash'}</span>
+  const due=x => x.mastered && x.due && x.due <= dateKey();
+  const daily=[...list.filter(due),...list.filter(x => !x.mastered)].slice(0,5);
+  const day = Math.max(1,Math.min(25,Math.floor((new Date(dateKey()+'T12:00:00')-new Date(startDate+'T12:00:00'))/86400000)+1));
+  const filtered=list.filter(x => (filter === 'all' || (filter === 'done' ? x.mastered : !x.mastered)) && (x.q+' '+x.number).toLowerCase().includes(query.toLowerCase()));
+  const pages=Math.max(1,Math.ceil(filtered.length/10));
+  const tile=x => <button key={x.id} className={'ex-card '+(x.mastered ? 'ex-mastered' : '')} onClick={() => choose(x)}>
+    <span className="ex-number">{String(x.number || list.indexOf(x)+1).padStart(2,'0')}</span>
+    <span className="ex-card-body"><strong>{x.q}</strong><small>{due(x) ? 'Takrorlash vaqti' : x.mastered ? 'O‘zlashtirildi' : (x.completed ? 'Davom etish' : 'Boshlash')} · {Math.min(x.completed || 0,5)}/5 bosqich</small>
+      <span className="ex-mini">{STAGES.map((s,i) => <i key={s} className={i < (x.completed || 0) ? 'filled' : ''} />)}</span></span>
+    <span className="ex-card-star">{starText(x.best)} <small>{x.best != null ? x.best+'/10' : ''}</small></span>
+  </button>;
+  return <div className="exam-ui">
+    <button className="ex-hero" onClick={() => setOpen(true)}>
+      <span className="ex-hero-icon">✎</span><span className="ex-hero-body"><strong>Yozma imtihon mashqi</strong><small>Falsafa · {list.length} savol · 5 bosqich</small>
+      <span className="ex-bar"><i style={{width:progress(list)+'%'}} /></span></span>
+      <span className="ex-hero-action">{progress(list)}% · {list.some(x => x.completed) ? 'Davom etish' : 'Boshlash'} →</span>
     </button>
-    {open && createPortal(<div className="ex ex-screen" ref={top}>
-      <header><button onClick={() => q ? setId(null) : setOpen(false)}>← Orqaga</button>{q && <b>{STAGES[stage]}</b>}</header>
-      {!q ? <>
-        <div className="ex-score">{percent(list)}% <span>{list.filter((x) => x.best >= 8).length}/{list.length} savol o‘zlashtirildi</span></div>
-        {!!daily.length && <><h3>Bugungi 5 ta</h3>{daily.map(card)}</>}
-        {!!list.length && <details><summary>Barcha savollar</summary>{list.map(card)}</details>}
-        <details open={!list.length}><summary>Savol qo‘shish</summary>
-          <textarea rows="8" value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={'1. Savol matni\nJavob matni\n\n2. Keyingi savol\nJavob matni'} />
-          <input type="file" accept=".txt" onChange={(e) => e.target.files[0]?.text().then(setRaw)} />
-          <button className="ex-go" onClick={add}>Qo‘shish</button></details>
-      </> : <>
-        <nav>{STAGES.map((s, i) => <button key={s} aria-label={s} className={i <= stage ? 'on' : ''} disabled={i > (q.stage || 0)} onClick={() => setStage(i)} />)}</nav>
-        {stage === 0 && <><h2>{q.q}</h2><Read key={q.id} q={q} save={save} next={study} />{busy && <p>Topshiriqlar tayyorlanmoqda…</p>}</>}
-        {stage === 1 && <Find q={q} parts={q.parts} next={() => go(2)} />}
-        {stage === 2 && <Quiz parts={q.parts} next={() => go(3)} />}
-        {stage === 3 && <Write key="w" q={q} next={() => go(4)} />}
-        {stage === 4 && <Write key="f" q={q} final onScore={score} next={() => setId(null)} />}
-      </>}
-    </div>, document.body)}
-  </>;
+    {open && createPortal(<div className="exam-ui ex-screen" ref={screen} role="dialog" aria-modal="true" aria-label="Yozma imtihon mashqi">
+      <div className="ex-shell">
+        <header className="ex-header"><button onClick={() => id ? setId(null) : setOpen(false)}>← Orqaga</button><strong>{q ? STAGES[stage] : 'Yozma tayyorgarlik'}</strong></header>
+        {notice && <p className="ex-note">{notice}</p>}
+        {!q ? <>
+          <section className="ex-overview"><small>FALSAFA · TAYYORGARLIK</small><h1>Yozma imtihon</h1>
+            <div className="ex-stats"><b>{progress(list)}%<small>Umumiy tayyorgarlik</small></b><b>{list.filter(x => x.mastered).length}/{list.length}<small>O‘zlashtirilgan</small></b></div>
+            <span className="ex-bar"><i style={{width:progress(list)+'%'}} /></span>
+          </section>
+          {!!daily.length && <section><div className="ex-section-title"><h2>Bugungi mashqlar</h2><span>Kun {day}/25</span></div><p className="ex-muted">Avval takrorlash va yangi savollarni bajaring.</p>{daily.map(tile)}</section>}
+          <details className="ex-details ex-plan"><summary>25 kunlik reja</summary><p>1–18-kunlarda kuniga 5 ta yangi savol. 19–25-kunlarda takrorlash va 3 ta tasodifiy savolga vaqt belgilab yozish tavsiya etiladi. Jami {list.length} ta savol bor.</p></details>
+          <section><h2>Barcha savollar</h2>
+            <input value={query} onChange={e => {setQuery(e.target.value);setPage(0);}} placeholder="Savol yoki raqam bo‘yicha qidirish" />
+            <div className="ex-toolbar">{[['all','Hammasi'],['pending','Qolgan'],['done','Tayyor']].map(([v,t]) => <button className={filter===v ? 'active' : ''} key={v} onClick={() => {setFilter(v);setPage(0);}}>{t}</button>)}</div>
+            {filtered.slice(page*10,page*10+10).map(tile)}
+            {!filtered.length && <p>Savol topilmadi.</p>}
+            <div className="ex-pagination"><button disabled={!page} onClick={() => setPage(page-1)}>←</button><span>{page+1}/{pages}</span><button disabled={page+1 >= pages} onClick={() => setPage(page+1)}>→</button></div>
+          </section>
+        </> : <>
+          <div className="ex-stage-nav">{STAGES.map((s,i) => <button key={s} disabled={i > (q.completed || 0)} className={i === stage ? 'active' : ''} onClick={() => setStage(i)}><b>{i+1}</b><small>{s}</small></button>)}</div>
+          <div className="ex-counter">Savol {q.number || list.indexOf(q)+1} / {list.length}</div>
+          <main className="ex-work" key={id+'-'+stage}>
+            {stage === 0 && <Read q={q} patch={patch} next={() => go(1)} />}
+            {stage === 1 && <Find q={q} parts={parts} next={() => go(2)} />}
+            {stage === 2 && <Quiz parts={parts} next={() => go(3)} />}
+            {stage === 3 && <ShortWrite parts={parts} next={() => go(4)} />}
+            {stage === 4 && <Final q={q} finish={finish} />}
+          </main>
+        </>}
+      </div>
+    </div>,document.body)}
+  </div>;
 }

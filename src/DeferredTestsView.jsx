@@ -9,6 +9,7 @@ const PdfQuestionImage = lazy(() => import('./PdfQuestionImage.jsx'));
 const NationalCertificate = lazy(() => import('./NationalCertificate.jsx'));
 const LuckyWheel = lazy(() => import('./LuckyWheel.jsx'));
 const ReelsStage = lazy(() => import('./ReelsStage.jsx'));
+const ExamPrep = lazy(() => import('./ExamPrep.jsx'));
 const DEFAULT_REELS_PREFS = { bg: 'photo' };
 const QUIZ_LIST_BATCH_SIZE = 12;
 // Ro‘yxatdagi savol kartasi faqat o‘z ma’lumoti (deps) o‘zgarganda qayta chiziladi.
@@ -1541,6 +1542,7 @@ export function TestsView({ tests, testsLoading, testsLoadError, onRetryTests, c
           </button>
         </div>
         <SearchBox value={query} onChange={setQuery} placeholder="Test yoki soha nomi boʻyicha qidirish..." />
+        <Suspense fallback={null}><ExamPrep /></Suspense>
         {testsLoading && !tests.length ? (
           <SectionLoading label="Testlar yuklanmoqda…" />
         ) : testsLoadError && !tests.length ? (
