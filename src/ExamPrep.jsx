@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { NavContext } from './App.jsx';
 import { supabase } from './supabaseClient';
 import { words, range, makeParts, compare, fromAI } from './examLogic';
 import seeds from './falsafaQuestions.json';
@@ -11,6 +12,18 @@ const dateKey = (d = new Date()) => [d.getFullYear(), String(d.getMonth()+1).pad
 const stars = n => n >= 9 ? 3 : n >= 8 ? 2 : n >= 5 ? 1 : 0;
 const starText = n => '★'.repeat(stars(n || 0)) + '☆'.repeat(3-stars(n || 0));
 const progress = list => list.length ? Math.round(100 * list.reduce((n,q) => n + (q.mastered ? 5 : q.completed || 0), 0) / (5*list.length)) : 0;
+function useAutoAdvance(active, advance, delay) {
+  const callback = useRef(advance);
+  callback.current = advance;
+  useEffect(() => {
+    if (!active) return;
+    const timer = setTimeout(() => callback.current(), delay);
+    return () => clearTimeout(timer);
+  },[active,delay]);
+}
+function resetExerciseScroll() {
+  document.querySelector('.ex-screen')?.scrollTo({top:0,behavior:'instant'});
+}
 function load() {
   let old = [];
   try { old = JSON.parse(localStorage.getItem(KEY) || 'null') || JSON.parse(localStorage.getItem('upc_exam_v1') || '[]'); } catch {}
@@ -187,9 +200,14 @@ function Read({ q, patch, next }) {
     {!editing && <button className="ex-primary" onClick={next}>O‘qib bo‘ldim →</button>}
   </>;
 }
-function Find({q,parts,next}) {
-  const [n,setN] = useState(0), [feedback,setFeedback] = useState(null);
+function Find({q,parts,next,initial,checkpoint}) {
+  const [n,setN] = useState(initial?.n || 0), [feedback,setFeedback] = useState(null);
   const p = parts[n], target = range(q.a,p.quote);
+  useAutoAdvance(!!feedback, () => {
+    checkpoint({n},n+1 < parts.length,{n:n+1});
+    setFeedback(null);
+    if (n+1 < parts.length) {setN(n+1);resetExerciseScroll();} else next();
+  },feedback?.ok ? 1400 : 3200);
   function pick(a,b) {
     if (feedback || !target) return;
     const overlap = Math.max(0,Math.min(b,target[1])-Math.max(a,target[0])+1);
@@ -202,40 +220,48 @@ function Find({q,parts,next}) {
     <h2>Matndan mos parchani toping</h2>
     <p className="ex-task">«{p.prompt || p.quote.slice(0,20)}…» fikri qayerda? To‘liq gapni belgilang.</p>
     <div className="ex-paper"><MarkText text={q.a} marks={feedback?.marks || []} onPick={pick} /></div>
-    {feedback && <><p className="ex-note">{feedback.ok ? 'To‘g‘ri! Gapni topdingiz.' : 'Yashil rangda kerakli parcha ko‘rsatildi.'}</p>
-      <button className="ex-primary" onClick={() => { setFeedback(null); n+1 < parts.length ? setN(n+1) : next(); }}>Davom etish →</button></>}
+    {feedback && <p className="ex-note" role="status">{feedback.ok ? 'To‘g‘ri! Gapni topdingiz.' : 'Yashil rangda kerakli parcha ko‘rsatildi.'} Keyingisiga o‘tilmoqda…</p>}
     {!feedback && <p className="ex-muted">Ikki chekka so‘zni bosing yoki barmoq bilan suring.</p>}
   </>;
 }
-function Quiz({parts,next}) {
-  const [queue,setQueue] = useState(() => parts.map((p,i) => {
+function Quiz({parts,next,initial,checkpoint}) {
+  const [queue,setQueue] = useState(() => initial?.queue || parts.map((p,i) => {
     const alternatives = [...new Set(parts.map(x => x.answer))].filter(x => x !== p.answer);
     const opts = [p.answer,...alternatives.slice(0,2)];
     const shift = i % opts.length;
     return {...p,opts:[...opts.slice(shift),...opts.slice(0,shift)]};
   }));
-  const [pick,setPick] = useState(null), [streak,setStreak] = useState(0);
+  const [pick,setPick] = useState(null), [streak,setStreak] = useState(initial?.streak || 0);
   const p = queue[0];
+  useAutoAdvance(pick != null, () => {
+    const rest=pick === p.answer ? queue.slice(1) : [...queue.slice(1),p];
+    checkpoint({queue,streak},!!rest.length,{queue:rest,streak});
+    setPick(null);
+    if (rest.length) {setQueue(rest);resetExerciseScroll();} else next();
+  },pick === p.answer ? 1400 : 3200);
   return <>
     <div className="ex-counter">🔥 {streak} ketma-ket · {queue.length} ta qoldi</div>
     <h2>Gapni davom ettiring</h2><p className="ex-task">{p.prompt} …</p>
     {p.opts.map(o => <button key={o} disabled={pick != null} className={'ex-option ' + (pick != null && o === p.answer ? 'ex-right' : pick === o ? 'ex-wrong' : '')}
       onClick={() => {setPick(o);setStreak(o === p.answer ? streak+1 : 0);}}>{o}</button>)}
-    {pick != null && <><p className="ex-note">{pick === p.answer ? 'To‘g‘ri!' : 'To‘g‘ri javob: ' + p.answer}</p>
-      <button className="ex-primary" onClick={() => { const rest=pick === p.answer ? queue.slice(1) : [...queue.slice(1),p]; setPick(null); rest.length ? setQueue(rest) : next(); }}>Davom etish →</button></>}
+    {pick != null && <p className="ex-note" role="status">{pick === p.answer ? 'To‘g‘ri!' : 'To‘g‘ri javob: ' + p.answer} · Keyingisiga o‘tilmoqda…</p>}
   </>;
 }
-function ShortWrite({parts,next}) {
-  const [n,setN] = useState(0), [value,setValue] = useState(''), [result,setResult] = useState(null);
+function ShortWrite({parts,next,initial,checkpoint}) {
+  const [n,setN] = useState(initial?.n || 0), [value,setValue] = useState(initial?.value || ''), [result,setResult] = useState(null);
   const p=parts[n];
+  useAutoAdvance(!!result, () => {
+    checkpoint({n,value},n+1 < parts.length,{n:n+1,value:''});
+    if (n+1 === parts.length) next();
+    else {setN(n+1);setValue('');setResult(null);resetExerciseScroll();}
+  },5000);
   return <>
     <div className="ex-counter">Yozma mashq {n+1} / {parts.length}</div>
     <h2>Davomini o‘zingiz yozing</h2><p className="ex-task">{p.prompt} …</p>
-    <textarea rows={4} value={value} disabled={!!result} onChange={e => setValue(e.target.value)} placeholder="Matnga qaramasdan yozing" />
+    <textarea rows={4} value={value} disabled={!!result} onChange={e => {setValue(e.target.value);checkpoint({n,value:e.target.value},false);}} placeholder="Matnga qaramasdan yozing" />
     {!result ? <button className="ex-primary" disabled={!value.trim()} onClick={() => setResult(compare(p.answer,value))}>Solishtirish</button> :
       <><p className="ex-note">Manbadagi davom: <mark>{p.answer}</mark></p>
-      <p>Kalit so‘zlar bo‘yicha {result.score}/10. Mazmunni o‘zingiz ham solishtiring.</p>
-      <button className="ex-primary" onClick={() => { if (n+1 === parts.length) next(); else {setN(n+1);setValue('');setResult(null);} }}>Davom etish →</button></>}
+      <p role="status">Kalit so‘zlar bo‘yicha {result.score}/10. Keyingisiga o‘tilmoqda…</p></>}
   </>;
 }
 async function grade(q,student) {
@@ -245,17 +271,17 @@ async function grade(q,student) {
   if (!r.ok) throw new Error(r.status === 401 ? 'login' : 'ai');
   return fromAI(q.a,student,await r.json());
 }
-function Final({q,finish}) {
-  const [value,setValue] = useState(''), [result,setResult] = useState(null), [busy,setBusy] = useState(false), [error,setError] = useState('');
+function Final({q,finish,initial,checkpoint}) {
+  const [value,setValue] = useState(initial?.value || ''), [result,setResult] = useState(initial?.result || null), [busy,setBusy] = useState(false), [error,setError] = useState('');
   async function check() {
     setBusy(true);setError('');
-    try { const r=await grade(q,value);setResult(r);finish(r.score); }
+    try { const r=await grade(q,value);setResult(r);checkpoint({value,result:r});finish(r.score); }
     catch(e) { setError(e.message === 'login' ? 'AI tekshiruvi uchun hisobga kiring.' : 'AI hozir javob bermadi. Qayta urinib ko‘ring.'); }
     finally {setBusy(false);}
   }
   return <>
     <h2>{q.q}</h2><p className="ex-muted">Imtihon sharoitida to‘liq javob yozing.</p>
-    <textarea rows={10} value={value} onChange={e => setValue(e.target.value)} disabled={!!result} placeholder="Ta’rif, asosiy fikrlar va misollarni yozing…" />
+    <textarea rows={10} value={value} onChange={e => {setValue(e.target.value);checkpoint({value:e.target.value});}} disabled={!!result} placeholder="Ta’rif, asosiy fikrlar va misollarni yozing…" />
     {!result && <button className="ex-primary" disabled={busy || value.trim().length < 15} onClick={check}>{busy ? 'Tekshirilmoqda…' : 'AI bilan tekshirish'}</button>}
     {error && <p className="ex-note">{error}</p>}
     {result && <>
@@ -264,7 +290,7 @@ function Final({q,finish}) {
       <div className="ex-paper">{result.list.map((x,i) => <span key={i} className={'ex-feedback ex-'+(x.status === 'full' ? 'green' : x.status === 'partial' ? 'yellow' : 'red')}>{x.s} </span>)}</div>
       {result.errors.map((e,i) => <p key={i} className="ex-note">Siz: {e.student_quote}<br/>Manba: {result.list[e.i]?.s}</p>)}
       <p className="ex-muted">AI bahosi taxminiy. Manba matni bilan solishtirib ko‘ring.</p>
-      <button onClick={() => {setResult(null);}}>Qayta yozish</button>
+      <button onClick={() => {setResult(null);checkpoint({value});}}>Qayta yozish</button>
       {result.score >= 8 && <button className="ex-primary" onClick={() => finish(result.score,true)}>Yakunlash</button>}
     </>}
   </>;
@@ -272,7 +298,43 @@ function Final({q,finish}) {
 export default function ExamPrep() {
   const [list,setList] = useState(load), [open,setOpen] = useState(false), [id,setId] = useState(null), [stage,setStage] = useState(0);
   const [query,setQuery] = useState(''), [filter,setFilter] = useState('all'), [page,setPage] = useState(0), [notice,setNotice] = useState('');
+  const { registerOverlayBackHandler } = useContext(NavContext);
   const screen=useRef(null);
+  const [revision,setRevision]=useState(0);
+  const visits=useRef([{id:null,stage:0,scroll:0}]), pendingScroll=useRef(0);
+  const checkpoint=(snapshot,advance=false,nextSnapshot=null) => {
+    const current=visits.current.at(-1);
+    if (current.id !== id || current.stage !== stage) return;
+    current.snapshot=snapshot;
+    if (advance) {
+      current.scroll=screen.current?.scrollTop || 0;
+      visits.current.push({id:current.id,stage:current.stage,scroll:0,snapshot:nextSnapshot});
+    }
+  };
+  const navigate=(nextId,nextStage=0) => {
+    const current=visits.current.at(-1);
+    if (current.id === nextId && current.stage === nextStage) return;
+    current.scroll=screen.current?.scrollTop || 0;
+    visits.current.push({id:nextId,stage:nextStage,scroll:0});
+    pendingScroll.current=0;
+    setId(nextId);setStage(nextStage);
+  };
+  useEffect(() => {
+    if (!open) return;
+    visits.current=[{id:null,stage:0,scroll:0}];
+    let unregister;
+    const onBack=() => {
+      if (visits.current.length <= 1) {setOpen(false);setId(null);setStage(0);return;}
+      visits.current.pop();
+      const previous=visits.current.at(-1);
+      pendingScroll.current=previous.scroll;
+      setId(previous.id);setStage(previous.stage);
+      setRevision(n => n+1);
+      unregister=registerOverlayBackHandler(onBack);
+    };
+    unregister=registerOverlayBackHandler(onBack);
+    return () => unregister?.();
+  },[open,registerOverlayBackHandler]);
   const [startDate] = useState(() => {
     try {
       const saved = localStorage.getItem('upc_exam_start');
@@ -289,28 +351,32 @@ export default function ExamPrep() {
     return () => { document.body.style.overflow = previous; };
   },[open]);
   useEffect(() => { try {localStorage.setItem(KEY,JSON.stringify(list));} catch {setNotice('Telefon xotirasi to‘ldi. Natijalar saqlanmadi.');} },[list]);
-  useEffect(() => {screen.current?.scrollTo(0,0);},[id,stage,open]);
+  useEffect(() => {
+    screen.current?.scrollTo(0,pendingScroll.current || 0);
+    pendingScroll.current=0;
+  },[id,stage,open,revision]);
   useEffect(() => {
     if (!open) return;
-    const fn=e => {if (e.key === 'Escape') {if (id) setId(null);else setOpen(false);}};
+    const fn=e => {if (e.key === 'Escape') {e.preventDefault();window.history.back();}};
     window.addEventListener('keydown',fn);return () => window.removeEventListener('keydown',fn);
-  },[open,id]);
+  },[open]);
   const q=list.find(x => x.id === id);
   const parts=useMemo(() => q ? makeParts(q.a) : [],[q?.a]);
   const patch=changes => setList(l => l.map(x => x.id === id ? {...x,...changes} : x));
-  const go=s => {patch({completed:Math.max(q.completed || 0,s)});setStage(s);};
-  const choose=x => {setId(x.id);setStage(Math.min(x.completed || 0,4));};
+  const go=s => {patch({completed:Math.max(q.completed || 0,s)});navigate(id,s);};
+  const choose=x => navigate(x.id,Math.min(x.completed || 0,4));
   const finish=(score,leave=false) => {
     const reps=score >= 8 ? (q.reps || 0)+1 : 0;
     const due=new Date();due.setDate(due.getDate()+([1,3,7,14][Math.min(Math.max(reps-1,0),3)]));
     patch({best:Math.max(q.best || 0,score),mastered:score >= 8 || q.mastered,completed:score >= 8 ? 5 : 4,due:dateKey(due),reps});
-    if (leave) setId(null);
+    if (leave) navigate(null);
   };
   const due=x => x.mastered && x.due && x.due <= dateKey();
   const daily=[...list.filter(due),...list.filter(x => !x.mastered)].slice(0,5);
   const day = Math.max(1,Math.min(25,Math.floor((new Date(dateKey()+'T12:00:00')-new Date(startDate+'T12:00:00'))/86400000)+1));
   const filtered=list.filter(x => (filter === 'all' || (filter === 'done' ? x.mastered : !x.mastered)) && (x.q+' '+x.number).toLowerCase().includes(query.toLowerCase()));
   const pages=Math.max(1,Math.ceil(filtered.length/10));
+  const questionIndex=q ? list.findIndex(x => x.id === q.id) : -1;
   const tile=x => <button key={x.id} className={'ex-card '+(x.mastered ? 'ex-mastered' : '')} onClick={() => choose(x)}>
     <span className="ex-number">{String(x.number || list.indexOf(x)+1).padStart(2,'0')}</span>
     <span className="ex-card-body"><strong>{x.q}</strong><small>{due(x) ? 'Takrorlash vaqti' : x.mastered ? 'O‘zlashtirildi' : (x.completed ? 'Davom etish' : 'Boshlash')} · {Math.min(x.completed || 0,5)}/5 bosqich</small>
@@ -325,7 +391,13 @@ export default function ExamPrep() {
     </button>
     {open && createPortal(<div className="exam-ui ex-screen" ref={screen} role="dialog" aria-modal="true" aria-label="Yozma imtihon mashqi">
       <div className="ex-shell">
-        <header className="ex-header"><button onClick={() => id ? setId(null) : setOpen(false)}>← Orqaga</button><strong>{q ? STAGES[stage] : 'Yozma tayyorgarlik'}</strong></header>
+        <header className="ex-header"><button onClick={() => window.history.back()}>← Orqaga</button>
+          {q ? <div className="ex-question-nav">
+            <button aria-label="Oldingi savol" disabled={questionIndex <= 0} onClick={() => choose(list[questionIndex-1])}>‹</button>
+            <span>Savol {questionIndex+1}/{list.length}</span>
+            <button aria-label="Keyingi savol" disabled={questionIndex >= list.length-1} onClick={() => choose(list[questionIndex+1])}>›</button>
+          </div> : <strong>Yozma tayyorgarlik</strong>}
+        </header>
         {notice && <p className="ex-note">{notice}</p>}
         {!q ? <>
           <section className="ex-overview"><small>FALSAFA · TAYYORGARLIK</small><h1>Yozma imtihon</h1>
@@ -342,14 +414,13 @@ export default function ExamPrep() {
             <div className="ex-pagination"><button disabled={!page} onClick={() => setPage(page-1)}>←</button><span>{page+1}/{pages}</span><button disabled={page+1 >= pages} onClick={() => setPage(page+1)}>→</button></div>
           </section>
         </> : <>
-          <div className="ex-stage-nav">{STAGES.map((s,i) => <button key={s} disabled={i > (q.completed || 0)} className={i === stage ? 'active' : ''} onClick={() => setStage(i)}><b>{i+1}</b><small>{s}</small></button>)}</div>
-          <div className="ex-counter">Savol {q.number || list.indexOf(q)+1} / {list.length}</div>
-          <main className="ex-work" key={id+'-'+stage}>
+          <div className="ex-stage-nav">{STAGES.map((s,i) => <button key={s} disabled={i > (q.completed || 0)} className={i === stage ? 'active' : ''} onClick={() => navigate(id,i)}><b>{i+1}</b><small>{s}</small></button>)}</div>
+          <main className="ex-work" key={id+'-'+stage+'-'+revision}>
             {stage === 0 && <Read q={q} patch={patch} next={() => go(1)} />}
-            {stage === 1 && <Find q={q} parts={parts} next={() => go(2)} />}
-            {stage === 2 && <Quiz parts={parts} next={() => go(3)} />}
-            {stage === 3 && <ShortWrite parts={parts} next={() => go(4)} />}
-            {stage === 4 && <Final q={q} finish={finish} />}
+            {stage === 1 && <Find q={q} parts={parts} initial={visits.current.at(-1)?.snapshot} checkpoint={checkpoint} next={() => go(2)} />}
+            {stage === 2 && <Quiz parts={parts} initial={visits.current.at(-1)?.snapshot} checkpoint={checkpoint} next={() => go(3)} />}
+            {stage === 3 && <ShortWrite parts={parts} initial={visits.current.at(-1)?.snapshot} checkpoint={checkpoint} next={() => go(4)} />}
+            {stage === 4 && <Final q={q} finish={finish} initial={visits.current.at(-1)?.snapshot} checkpoint={checkpoint} />}
           </main>
         </>}
       </div>
