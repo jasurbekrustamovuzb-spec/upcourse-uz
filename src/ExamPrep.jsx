@@ -6,19 +6,17 @@ import { fromAI } from './examLogic';
 import seeds from './falsafaQuestions.json';
 import './exam.css';
 
-const KEY = 'upc_exam_v3';
+const accountKey = userId => userId ? 'upc_exam_v4_' + userId : null;
 const STAGES = ['O‘qish', 'Imtihon'];
 const dateKey = (d = new Date()) => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
 const stars = n => n >= 9 ? 3 : n >= 8 ? 2 : n >= 5 ? 1 : 0;
 const starText = n => '★'.repeat(stars(n || 0)) + '☆'.repeat(3-stars(n || 0));
 const progress = list => list.length ? Math.round(100 * list.reduce((n,q) => n + (q.mastered ? 2 : q.completed || 0), 0) / (2*list.length)) : 0;
-function load() {
+function load(userId) {
   let old = [];
-  try { old = JSON.parse(localStorage.getItem(KEY) || 'null') || JSON.parse(localStorage.getItem('upc_exam_v2') || localStorage.getItem('upc_exam_v1') || '[]'); } catch {}
+  const key = accountKey(userId);
+  try { if (key) old = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
   if (!Array.isArray(old)) old = [];
-  let migrated = true;
-  try { migrated = !localStorage.getItem(KEY); } catch {}
-  if (migrated) old = old.map(x => ({...x,completed:x.mastered || x.best >= 8 ? 2 : (x.completed ?? x.stage ?? 0) > 0 ? 1 : 0}));
   const list = seeds.map(s => {
     const prior = old.find(x => x.id === s.id || (x.q === s.q && x.a === s.a));
     return { ...s, ...prior, id: s.id, number: s.number, completed: prior?.completed ?? prior?.stage ?? 0, mastered: !!(prior?.mastered || prior?.best >= 8) };
@@ -88,8 +86,8 @@ function Final({q,finish,initial,checkpoint}) {
     </>}
   </>;
 }
-export default function ExamPrep() {
-  const [list,setList] = useState(load), [open,setOpen] = useState(false), [id,setId] = useState(null), [stage,setStage] = useState(0);
+function ExamPrepContent({userId}) {
+  const [list,setList] = useState(() => load(userId)), [open,setOpen] = useState(false), [id,setId] = useState(null), [stage,setStage] = useState(0);
   const [query,setQuery] = useState(''), [filter,setFilter] = useState('all'), [page,setPage] = useState(0), [notice,setNotice] = useState('');
   const { registerOverlayBackHandler } = useContext(NavContext);
   const screen=useRef(null);
@@ -129,11 +127,12 @@ export default function ExamPrep() {
     return () => unregister?.();
   },[open,registerOverlayBackHandler]);
   const [startDate] = useState(() => {
+    if (!userId) return dateKey();
     try {
-      const saved = localStorage.getItem('upc_exam_start');
+      const saved = localStorage.getItem(accountKey(userId) + '_start');
       if (saved) return saved;
       const value = dateKey();
-      localStorage.setItem('upc_exam_start',value);
+      localStorage.setItem(accountKey(userId) + '_start',value);
       return value;
     } catch { return dateKey(); }
   });
@@ -143,7 +142,11 @@ export default function ExamPrep() {
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previous; };
   },[open]);
-  useEffect(() => { try {localStorage.setItem(KEY,JSON.stringify(list));} catch {setNotice('Telefon xotirasi to‘ldi. Natijalar saqlanmadi.');} },[list]);
+  useEffect(() => {
+    if (!userId) return;
+    try {localStorage.setItem(accountKey(userId),JSON.stringify(list));}
+    catch {setNotice('Telefon xotirasi to‘ldi. Natijalar saqlanmadi.');}
+  },[list,userId]);
   useEffect(() => {
     screen.current?.scrollTo(0,pendingScroll.current || 0);
     pendingScroll.current=0;
@@ -193,6 +196,7 @@ export default function ExamPrep() {
         {notice && <p className="ex-note">{notice}</p>}
         {!q ? <>
           <section className="ex-overview"><small>FALSAFA · TAYYORGARLIK</small><h1>Yozma imtihon</h1>
+            {!userId && <p className="ex-muted">Mehmon rejimi. Natijalar saqlanmaydi. Saqlash uchun akkauntga kiring.</p>}
             <div className="ex-stats"><b>{progress(list)}%<small>Umumiy tayyorgarlik</small></b><b>{list.filter(x => x.mastered).length}/{list.length}<small>O‘zlashtirilgan</small></b></div>
             <span className="ex-bar"><i style={{width:progress(list)+'%'}} /></span>
           </section>
@@ -215,4 +219,16 @@ export default function ExamPrep() {
       </div>
     </div>,document.body)}
   </div>;
+}
+
+export default function ExamPrep() {
+  const [userId,setUserId] = useState(undefined);
+  useEffect(() => {
+    const { data:{subscription} } = supabase.auth.onAuthStateChange((_event,session) => {
+      setUserId(session?.user?.id || null);
+    });
+    return () => subscription.unsubscribe();
+  },[]);
+  if (userId === undefined) return null;
+  return <ExamPrepContent key={userId || 'guest'} userId={userId} />;
 }
