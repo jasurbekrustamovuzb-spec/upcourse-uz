@@ -28,8 +28,8 @@ export default async function handler(req, res) {
     const { sentences } = await import('../src/examLogic.js');
     const source = sentences(text);
     if (!source.length) return res.status(400).json({ error: 'input' });
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    const preferred = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim().replace(/^models\//, '');
+    const request = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       signal: AbortSignal.timeout(45000),
@@ -50,7 +50,14 @@ export default async function handler(req, res) {
           }
         }
       })
+    };
+    const generate = model => fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      ...request, signal: AbortSignal.timeout(45000)
     });
+    let response = await generate(preferred);
+    if (response.status === 404 && preferred !== 'gemini-3.8-flash') {
+      response = await generate('gemini-3.8-flash');
+    }
     if (!response.ok) {
       const reason = response.status === 429 ? 'quota'
         : response.status === 404 ? 'model'
