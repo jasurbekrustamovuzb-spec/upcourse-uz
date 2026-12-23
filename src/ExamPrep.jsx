@@ -59,7 +59,10 @@ async function grade(q,student) {
   const { data:{session} } = await supabase.auth.getSession();
   if (!session) throw new Error('login');
   const r = await fetch('/api/exam-grade', {method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({question:q.q,text:q.a,student})});
-  if (!r.ok) throw new Error(r.status === 401 ? 'login' : 'ai');
+  if (!r.ok) {
+    const body=await r.json().catch(() => ({}));
+    throw new Error(r.status === 401 ? 'login' : body.error || 'ai');
+  }
   return fromAI(q.a,student,await r.json());
 }
 function Final({q,finish,initial,checkpoint}) {
@@ -67,7 +70,18 @@ function Final({q,finish,initial,checkpoint}) {
   async function check() {
     setBusy(true);setError('');
     try { const r=await grade(q,value);setResult(r);checkpoint({value,result:r});finish(r.score); }
-    catch(e) { setError(e.message === 'login' ? 'AI tekshiruvi uchun hisobga kiring.' : 'AI hozir javob bermadi. Qayta urinib ko‘ring.'); }
+    catch(e) {
+      const messages = {
+        login:'AI tekshiruvi uchun hisobga kiring.',
+        configuration:'Vercel’da GEMINI_API_KEY sozlanmagan. Sayt administratoriga xabar bering.',
+        gemini_key:'Gemini kaliti qabul qilinmadi. Sayt administratoriga xabar bering.',
+        model:'Gemini modeli topilmadi. Sayt administratoriga xabar bering.',
+        quota:'Gemini so‘rovlar limiti tugadi. Keyinroq urinib ko‘ring.',
+        timeout:'Tekshirish vaqti tugadi. Qayta urinib ko‘ring.',
+        input:'Javob hajmini tekshiring va qayta urinib ko‘ring.'
+      };
+      setError(messages[e.message] || 'AI tekshiruvi hozir ishlamadi. Keyinroq urinib ko‘ring.');
+    }
     finally {setBusy(false);}
   }
   return <>
