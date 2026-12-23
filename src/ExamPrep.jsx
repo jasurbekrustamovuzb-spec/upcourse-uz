@@ -55,10 +55,16 @@ function Read({ q, patch, next }) {
     {!editing && <button className="ex-primary" onClick={next}>O‘qib bo‘ldim →</button>}
   </>;
 }
-async function grade(q,student) {
-  const { data:{session} } = await supabase.auth.getSession();
+async function grade(q,student,signal) {
+  const { data:{session} } = await Promise.race([
+    supabase.auth.getSession(),
+    new Promise((_,reject) => {
+      if (signal.aborted) reject(new Error('timeout'));
+      else signal.addEventListener('abort',() => reject(new Error('timeout')),{once:true});
+    })
+  ]);
   if (!session) throw new Error('login');
-  const r = await fetch('/api/exam-grade', {method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({question:q.q,text:q.a,student})});
+  const r = await fetch('/api/exam-grade', {method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({question:q.q,text:q.a,student})});
   if (!r.ok) {
     const body=await r.json().catch(() => ({}));
     throw new Error(r.status === 401 ? 'login' : body.error || 'ai');
@@ -66,10 +72,16 @@ async function grade(q,student) {
   return fromAI(q.a,student,await r.json());
 }
 function Final({q,finish,initial,checkpoint}) {
+  const controller=useRef(null);
+  useEffect(() => () => controller.current?.abort(),[]);
   const [value,setValue] = useState(initial?.value || ''), [result,setResult] = useState(initial?.result || null), [busy,setBusy] = useState(false), [error,setError] = useState('');
   async function check() {
+    if (controller.current) return;
+    const current=new AbortController();
+    controller.current=current;
+    const timer=setTimeout(() => current.abort(),45000);
     setBusy(true);setError('');
-    try { const r=await grade(q,value);setResult(r);checkpoint({value,result:r});finish(r.score); }
+    try { const r=await grade(q,value,current.signal);setResult(r);checkpoint({value,result:r});finish(r.score); }
     catch(e) {
       const messages = {
         login:'AI tekshiruvi uchun hisobga kiring.',
@@ -80,14 +92,15 @@ function Final({q,finish,initial,checkpoint}) {
         timeout:'Tekshirish vaqti tugadi. Qayta urinib ko‘ring.',
         input:'Javob hajmini tekshiring va qayta urinib ko‘ring.'
       };
-      setError(messages[e.message] || 'AI tekshiruvi hozir ishlamadi. Keyinroq urinib ko‘ring.');
+      setError(current.signal.aborted ? 'Tekshirish to‘xtatildi yoki vaqti tugadi. Qayta urinishingiz mumkin.' : messages[e.message] || 'AI tekshiruvi hozir ishlamadi. Keyinroq urinib ko‘ring.');
     }
-    finally {setBusy(false);}
+    finally {clearTimeout(timer);controller.current=null;setBusy(false);}
   }
   return <>
     <h2>{q.q}</h2><p className="ex-muted">Imtihon sharoitida to‘liq javob yozing.</p>
     <textarea rows={10} value={value} onChange={e => {setValue(e.target.value);checkpoint({value:e.target.value});}} disabled={!!result} placeholder="Ta’rif, asosiy fikrlar va misollarni yozing…" />
     {!result && <button className="ex-primary" disabled={busy || value.trim().length < 15} onClick={check}>{busy ? 'Tekshirilmoqda…' : 'AI bilan tekshirish'}</button>}
+    {busy && <button onClick={() => controller.current?.abort()}>Bekor qilish</button>}
     {error && <p className="ex-note">{error}</p>}
     {result && <>
       <div className="ex-result">{result.score}/10 <span>{starText(result.score)}</span></div>
