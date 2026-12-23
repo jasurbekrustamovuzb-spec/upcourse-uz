@@ -22,35 +22,133 @@ function load() {
   for (const x of old) if (x.q && x.a && !list.some(s => s.id === x.id || (s.q === x.q && s.a === x.a))) list.push({ ...x, completed: x.completed ?? x.stage ?? 0, mastered: !!(x.mastered || x.best >= 8) });
   return list;
 }
-function MarkText({ text, marks = [], onPick }) {
-  const start = useRef(null);
-  const [anchor, setAnchor] = useState(null);
+function MarkText({ text, marks = [], onPick, allowSingle = false }) {
+  const root = useRef(null);
+  const pickRef = useRef(onPick);
+  pickRef.current = onPick;
+  const [preview,setPreview] = useState(null);
+  useEffect(() => {
+    const el = root.current;
+    if (!el || !pickRef.current) return;
+    let anchor = null, drag = null, timer = null, lastTap = null;
+    const point = (x,y) => {
+      const hit = document.elementFromPoint(x,y);
+      const word = hit?.closest('[data-ex-word]');
+      if (word && el.contains(word)) return Number(word.dataset.exWord);
+      const caret = document.caretRangeFromPoint?.(x,y);
+      const node = caret?.startContainer;
+      const near = node?.parentElement?.closest('[data-ex-word]') ||
+        (node?.nextSibling?.nodeType === 1 ? node.nextSibling.closest('[data-ex-word]') : null) ||
+        (node?.previousSibling?.nodeType === 1 ? node.previousSibling.closest('[data-ex-word]') : null);
+      return near && el.contains(near) ? Number(near.dataset.exWord) : null;
+    };
+    const show = (a,b) => { if (a != null && b != null) setPreview([Math.min(a,b),Math.max(a,b)]); };
+    const commit = (a,b) => {
+      if (a == null || b == null) return;
+      pickRef.current?.(Math.min(a,b),Math.max(a,b));
+      anchor = null; setPreview(null);
+    };
+    const clear = () => { if (timer != null) clearTimeout(timer); timer = null; };
+    const touchStart = e => {
+      if (e.touches.length !== 1) return;
+      clear();
+      const t = e.touches[0], i = point(t.clientX,t.clientY);
+      if (i == null) return;
+      const now = Date.now();
+      const double = lastTap && now-lastTap.time < 450 && Math.hypot(t.clientX-lastTap.x,t.clientY-lastTap.y) < 35;
+      drag = { start:i, end:i, x:t.clientX, y:t.clientY, active:!!double };
+      if (double) {
+        if (e.cancelable) e.preventDefault();
+        show(i,i);
+      } else {
+        timer = setTimeout(() => {
+          if (!drag) return;
+          drag.active = true;
+          show(drag.start,drag.end);
+        },350);
+      }
+    };
+    const touchMove = e => {
+      if (!drag || !e.touches.length) return;
+      const t = e.touches[0];
+      if (!drag.active) {
+        if (Math.hypot(t.clientX-drag.x,t.clientY-drag.y) > 10) clear();
+        return;
+      }
+      if (e.cancelable) e.preventDefault();
+      const i = point(t.clientX,t.clientY);
+      if (i != null) { drag.end = i; show(drag.start,i); }
+    };
+    const touchEnd = e => {
+      clear();
+      if (!drag) return;
+      const d = drag; drag = null;
+      if (d.active) {
+        if (e.cancelable) e.preventDefault();
+        lastTap = null;
+        if (d.start !== d.end || allowSingle) commit(d.start,d.end);
+        else { anchor = d.start; show(anchor,anchor); }
+      } else {
+        const t = e.changedTouches[0];
+        if (!t || Math.hypot(t.clientX-d.x,t.clientY-d.y) > 10) { setPreview(null); return; }
+        lastTap = {time:Date.now(),x:d.x,y:d.y};
+        if (anchor != null && anchor !== d.start) commit(anchor,d.start);
+        else { anchor = d.start; show(anchor,anchor); }
+      }
+    };
+    const cancel = () => { clear(); drag = null; setPreview(null); };
+    const mouseDown = e => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      const i = point(e.clientX,e.clientY);
+      if (i == null) return;
+      e.preventDefault(); drag = {start:i,end:i};
+      el.setPointerCapture?.(e.pointerId);
+    };
+    const mouseMove = e => {
+      if (e.pointerType !== 'mouse' || !drag) return;
+      const i = point(e.clientX,e.clientY);
+      if (i != null) { drag.end = i; show(drag.start,i); }
+    };
+    const mouseUp = e => {
+      if (e.pointerType !== 'mouse' || !drag) return;
+      const d = drag; drag = null;
+      const i = point(e.clientX,e.clientY) ?? d.end;
+      if (i !== d.start) commit(d.start,i);
+      else if (anchor != null) commit(anchor,i);
+      else { anchor = i; show(i,i); }
+    };
+    const context = e => e.preventDefault();
+    el.addEventListener('touchstart',touchStart,{passive:false});
+    el.addEventListener('touchmove',touchMove,{passive:false});
+    el.addEventListener('touchend',touchEnd,{passive:false});
+    el.addEventListener('touchcancel',cancel);
+    el.addEventListener('pointerdown',mouseDown);
+    el.addEventListener('pointermove',mouseMove);
+    el.addEventListener('pointerup',mouseUp);
+    el.addEventListener('contextmenu',context);
+    return () => {
+      clear();
+      el.removeEventListener('touchstart',touchStart); el.removeEventListener('touchmove',touchMove);
+      el.removeEventListener('touchend',touchEnd); el.removeEventListener('touchcancel',cancel);
+      el.removeEventListener('pointerdown',mouseDown); el.removeEventListener('pointermove',mouseMove);
+      el.removeEventListener('pointerup',mouseUp); el.removeEventListener('contextmenu',context);
+    };
+  },[text,!!onPick,allowSingle]);
   const tokens = text.match(/\S+|\s+/g) || [];
   let index = -1;
-  const point = e => {
-    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-ex-word]');
-    return el && e.currentTarget.contains(el) ? Number(el.dataset.exWord) : null;
-  };
-  return <div className={'ex-passage' + (onPick ? ' ex-selectable' : '')}
-    onPointerDown={onPick ? e => { start.current = point(e); } : undefined}
-    onPointerCancel={() => { start.current = null; }}
-    onPointerUp={onPick ? e => {
-      const end = point(e), first = start.current;
-      start.current = null;
-      if (end == null || first == null) return;
-      if (end !== first) { onPick(Math.min(first,end), Math.max(first,end)); setAnchor(null); }
-      else if (anchor != null) { onPick(Math.min(anchor,end), Math.max(anchor,end)); setAnchor(null); }
-      else setAnchor(end);
-    } : undefined}>
+  return <div ref={root} className={'ex-passage' + (onPick ? ' ex-selectable' : '')}>
     {tokens.map((t,k) => {
       if (/^\s+$/.test(t)) return <React.Fragment key={k}>{t}</React.Fragment>;
       const i = ++index;
       const m = marks.find(x => i >= x.from && i <= x.to);
-      return <span key={k} data-ex-word={i} className={(m ? 'ex-highlight ex-' + m.color : '') + (anchor === i ? ' ex-anchor' : '')}
+      const active = preview && i >= preview[0] && i <= preview[1];
+      return <span key={k} data-ex-word={i} className={(m ? 'ex-highlight ex-' + m.color : '') + (active ? ' ex-dragging' : '')}
         style={m ? { animationDelay: (i-m.from)*22 + 'ms' } : undefined}>{t}</span>;
     })}
   </div>;
 }
+
+
 function Read({ q, patch, next }) {
   const [selection,setSelection] = useState(null), [size,setSize] = useState(q.fontSize || 18);
   const [seconds,setSeconds] = useState(null), [running,setRunning] = useState(false);
@@ -74,9 +172,9 @@ function Read({ q, patch, next }) {
     </div>
     {editing ? <><textarea rows={12} value={draft} onChange={e => setDraft(e.target.value)} />
       <button className="ex-primary" disabled={!draft.trim()} onClick={() => { patch({a:draft.trim(),marks:[],completed:0,mastered:false,best:0}); setEditing(false); }}>Saqlash</button></> :
-      <div className="ex-paper" style={{fontSize:size}}><MarkText text={q.a} marks={q.marks} onPick={(a,b) => setSelection([a,b])} /></div>}
-    {!editing && <p className="ex-muted">Belgilash uchun so‘zdan so‘zga suring yoki ikki chekka so‘zni bosing.</p>}
-    {selection && <div className="ex-toolbar">
+      <div className="ex-paper" style={{fontSize:size}}><MarkText text={q.a} marks={selection ? [{from:selection[0],to:selection[1],color:'sel'}, ...(q.marks || [])] : q.marks} allowSingle onPick={(a,b) => setSelection([a,b])} /></div>}
+    {!editing && <p className="ex-muted">So‘zni bosib ushlab suring yoki ikki marta bosib suring. Ikki chekka so‘zni bosish ham mumkin.</p>}
+    {selection && <div className="ex-toolbar ex-selection-tools">
       {['yellow','green','pink'].map(c => <button key={c} className={'ex-color ex-'+c} aria-label={{yellow:'Sariq',green:'Yashil',pink:'Pushti'}[c]} onClick={() => highlight(c)} />)}
       <button onClick={() => { setNote(words(q.a).slice(selection[0],selection[1]+1).join(' ')); setSelection(null); }}>Qaydga</button>
       <button onClick={() => setSelection(null)}>Yopish</button>

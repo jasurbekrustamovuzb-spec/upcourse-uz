@@ -52,8 +52,12 @@
 .ex-selectable{user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .ex-selectable span{cursor:crosshair}
 .ex-anchor{outline:2px solid #315ec9;border-radius:3px}
+.ex-dragging,.ex-sel{background:#c7d9ff;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.ex-selectable{-webkit-touch-callout:none}
+.exam-ui .ex-selection-tools{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);z-index:3;background:#fff;border:1px solid #c7d5ef;border-radius:14px;padding:10px;box-shadow:0 4px 18px #17243b26;justify-content:center}
 .ex-yellow{--mark:#ffe79a}.ex-green{--mark:#ace7bf}.ex-pink{--mark:#ffc5dc}.ex-red{--mark:#ffb6ad}
 .ex-highlight{background:linear-gradient(var(--mark),var(--mark)) left/0 100% no-repeat;animation:ex-ink .22s ease-out forwards}
+.ex-highlight.ex-sel{background:#c7d9ff;animation:none}
 @keyframes ex-ink{to{background-size:100% 100%}}
 .exam-ui .ex-color{width:36px;height:36px;border-radius:50%;background:var(--mark);padding:0}
 .ex-muted{line-height:1.5;margin:8px 0!important}
