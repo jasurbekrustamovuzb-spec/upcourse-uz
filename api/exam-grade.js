@@ -51,12 +51,18 @@ export default async function handler(req, res) {
         }
       })
     });
-    if (!response.ok) return res.status(502).json({ error: 'provider' });
+    if (!response.ok) {
+      const reason = response.status === 429 ? 'quota'
+        : response.status === 404 ? 'model'
+        : response.status === 401 || response.status === 403 ? 'gemini_key'
+        : 'provider';
+      return res.status(502).json({ error: reason });
+    }
     const output = await response.json();
     const parsed = JSON.parse(output.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '');
     if (!Array.isArray(parsed.sentences)) throw Error('format');
     return res.status(200).json(parsed);
-  } catch {
-    return res.status(502).json({ error: 'unavailable' });
+  } catch (error) {
+    return res.status(502).json({ error: error?.name === 'TimeoutError' ? 'timeout' : 'unavailable' });
   }
 }
