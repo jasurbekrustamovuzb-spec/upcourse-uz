@@ -1,7 +1,0 @@
-{
-  "functions": {
-    "api/exam-grade.js": {
-      "maxDuration": 45
-    }
-  }
-}
