@@ -4910,6 +4910,8 @@ export default function App() {
         <footer className="mt-6 px-4 py-3 text-center text-xs" style={{ ...fontBody, color: C.inkSoft }}>
           <a href="/privacy-policy.html" className="underline underline-offset-2" style={{ color: C.inkSoft }}>Maxfiylik siyosati</a>
           <span aria-hidden="true"> · </span>
+          <a href="/interaktiv-metodlar-top-5.html" className="underline underline-offset-2" style={{ color: C.inkSoft }}>Top 5 platforma</a>
+          <span aria-hidden="true"> · </span>
           <a href="/metodify-haqida.html" className="underline underline-offset-2" style={{ color: C.inkSoft }}>Interaktiv metodlar</a>
         </footer>
       )}
